@@ -43,3 +43,24 @@ node tests/v6.test.mjs
 ```bash
 npx wrangler deploy
 ```
+
+### 迷雾 AI
+
+两套模型分别预测候选落点被攻击的概率。对局中只把视野、允许的将军提示、己方走法和公开开局交给搜索线程。训练时用完整棋局生成标签。每种棋用 360 局训练，另用 60 局验证，误差和权重保存在 data 目录。该指标衡量风险预测，不等同于胜率。
+
+在上面的 apply-v6 之后、pack 之前运行以下步骤。保留现有权重时跳过前两行。
+
+```bash
+node scripts/fog/train.mjs xiangqi > data/xiangqi.json
+node scripts/fog/train.mjs chess > data/chess.json
+node scripts/fog/apply.mjs
+node scripts/pack.mjs
+node tests/fog-model.test.mjs
+```
+
+与旧版换先对局需本地有完整的基线提交 59eaeb2。参数依次是棋种、起始开局编号、开局数、每步搜索节点数及可选基线版本。每盘先走四步同种子的随机安全着法，交换先后手，三次重复或 84 步仍未分胜负的单列为 limit。该对比固定搜索节点，未模拟设备计时。
+
+```bash
+node scripts/fog/match.mjs xiangqi 10 6 4096
+node scripts/fog/match.mjs chess 10 6 4096
+```
