@@ -142,7 +142,7 @@ function makeBeliefParticlesJs(isChess) {
     ? `['q','r','b','n','p']`
     : `['r','c','h','p']`;
   return `
-function buildBeliefParticles(frames,t,maxK=12){
+function buildBeliefParticles(frames,t,maxK=8){
 let t0=performance.now(),N=${N},W=${W},base=frames[0].b.slice(),origCount={}
 for(let p of base)if(side(p)===-t)origCount[p]=(origCount[p]||0)+1
 let ek=t===1?'k':'K',mk=t===1?'K':'k'
@@ -208,11 +208,13 @@ let mem=base.slice(),particles=[base.slice()]
 for(let m=1;m<frames.length;m++){
 let pf=frames[m-1],cf=frames[m]
 let v=visible(cf,t)
-let hitSq=cf.took===t?(cf.pass>=0?cf.pass:(cf.last?cf.last[1]:-1)):-1
-let obsChk=((cf.fogCheck??1)|0)>=1&&cf.t===t?danger(cf,t):null
-mem=syncMem(mem,cf,v,hitSq)
+// Infer own-piece disappearance strictly from own pieces (zero-cheat!)
+let lostSq=-1
+for(let u=0;u<N;u++)if(side(pf.b[u])===t&&side(cf.b[u])!==t&&pf.t===-t){lostSq=u;break}
+let obsChk=((cf.fogCheck??1)|0)===1&&cf.t===t?danger(cf,t):null
+mem=syncMem(mem,cf,v,lostSq)
 let lastFrame=m===frames.length-1
-if(performance.now()-t0>120&&!lastFrame){particles=[mem.slice()];continue}
+if(performance.now()-t0>90&&!lastFrame){particles=[mem.slice()];continue}
 let next=[],seen=new Set()
 let add=(nb,sc)=>{let key=nb.join('');if(seen.has(key))return;seen.add(key);next.push([nb,sc])}
 if(pf.t===t){
@@ -229,22 +231,22 @@ for(let u=0;u<N;u++)if(v[u])nb[u]=cf.b[u]
 if(obsChk===null||danger({...cf,b:nb},t)===obsChk)add(nb,0)
 }}
 }else{
-let parents=particles.slice(0,lastFrame?8:6)
+let parents=particles.slice(0,lastFrame?6:4)
 for(let pb of parents){
 let ps={...pf,b:pb,t:-t,end:''}
 for(let i=0;i<N;i++){
 if(side(pb[i])!==-t)continue
 let pLow=pb[i].toLowerCase()
 for(let j=0;j<N;j++){
-if(hitSq>=0&&j!==hitSq&&!(pLow==='p'&&ps.ep>=0&&j===ps.ep&&hitSq===j+8*t))continue
+if(lostSq>=0&&j!==lostSq&&!(pLow==='p'&&ps.ep>=0&&j===ps.ep&&lostSq===j+8*t))continue
 if(side(pb[j])===-t||!can(ps,i,j))continue
 let q=play(ps,i,j);if(!q)continue
 let nb=q.b,ok=true
 for(let u=0;u<N;u++)if(v[u]&&nb[u]!==cf.b[u]){ok=false;break}
 if(!ok)continue
 if(obsChk!==null&&danger({...cf,b:nb},t)!==obsChk)continue
-let r=Math.floor(j/W),c=j%W
-let sc=(pb[j]!=='.'?180:0)+(obsChk===true?120:0)+(pLow==='p'||pLow==='n'||pLow==='h'?12:0)-(Math.abs(c-(W-1)/2)*2)-Math.abs(r-(${isChess?3.5:4.5}))
+let r=Math.floor(j/W),c=j%W,capV=pb[j]!=='.'?(price[pb[j].toLowerCase()]||100):0
+let sc=capV*0.8+(obsChk===true?120:0)+(pLow==='p'||pLow==='n'||pLow==='h'?16:0)-Math.abs(c-(W-1)/2)*3-Math.abs(r-(${isChess?3.5:4.5}))*1.5
 add(nb,sc)
 if(next.length>=maxK*3)break
 }
@@ -256,14 +258,11 @@ if(next.length){
 next.sort((a,b)=>b[1]-a[1])
 particles=next.slice(0,maxK).map(x=>x[0])
 }else{
-particles=repairParticles(mem,cf,v,hitSq,obsChk)
+particles=repairParticles(mem,cf,v,lostSq,obsChk)
 }}
 if(!particles.length)particles=[mem.slice()]
 return particles}
-function threatAwareFallback(s,bel,t,maxK=12){
-let v=visible(s,t),hitSq=s.took===t?(s.pass>=0?s.pass:(s.dest??(s.last?s.last[1]:-1))):-1
-let obsChk=((s.fogCheck??1)|0)>=1&&s.t===t?danger(s,t):null
-let base=[{...s,b:bel.slice(),t:s.t}]
+function threatAwareFallback(s,bel,t,maxK=8){
 return buildBeliefParticles([{...s,b:bel.slice(),t:-t,k:Math.max(0,s.k-1)},s],t,maxK)}
 `.trim();
 }
@@ -365,7 +364,7 @@ if(ply>0&&rc>=2)return 0`,
     : `(s.t===1?[3,4,5,12,13,14,21,22,23]:[84,85,86,75,76,77,66,67,68])`;
   const newFogBlock = `
 ${makeBeliefParticlesJs(isChess)}
-let particles=Array.isArray(e.data.frames)&&e.data.frames.length>=1?buildBeliefParticles(e.data.frames,s.t,12):threatAwareFallback(s,e.data.belief,s.t,12)
+let particles=Array.isArray(e.data.frames)&&e.data.frames.length>=1?buildBeliefParticles(e.data.frames,s.t,8):threatAwareFallback(s,e.data.belief,s.t,8)
 let P=particles.length,ek=s.t===1?'k':'K'
 let isBack=q=>lastOwn&&q.last&&q.last[0]===lastOwn[1]&&q.last[1]===lastOwn[0]&&s.b[q.last[1]]==='.'&&!danger(s,s.t)
 function applyOwnToParticle(pb,q){
@@ -379,21 +378,20 @@ let pos=pref.length?pref[0]:nb.findIndex((x,u)=>!vq[u]&&x==='.')
 if(pos>=0)nb[pos]=ek
 }
 return {...q,b:nb}}
-let fogBias=(q,pbq,vq)=>{let f=${scoutFn}(q,pbq,vq,s.t),acc=0;for(let k=0;k<aiW.fogS.length;k++)acc+=aiW.fogS[k]*f[k];let pen=0,pk=posKey(q),rp=histCount.get(pk)||0;if(rp===1)pen-=110;if(isBack(q))pen-=35;return acc*180+pen}
+let fogScale=${g.fog.weights.scoutScale || 45}
+let fogBias=(q,pbq,vq)=>{let f=${scoutFn}(q,pbq,vq,s.t),acc=0;for(let k=0;k<aiW.fogS.length;k++)acc+=aiW.fogS[k]*f[k];let pen=0,pk=posKey(q),rp=histCount.get(pk)||0;if(rp===1)pen-=110;if(isBack(q))pen-=35;return acc*fogScale+pen}
 let pairs=ls.map(q=>{
-let vq=visible(q,s.t),sum=0,minSc=Infinity,deadCnt=0,worstIdx=0,pbqs=[]
+let vq=visible(q,s.t),deadCnt=0,pbqs=[],sc0=0
 for(let pi=0;pi<P;pi++){
-let pbq=applyOwnToParticle(particles[pi],q),sc
-if(!pbq.b.includes(ek)&&vNow[q.last[1]])sc=950000
-else if(danger(pbq,s.t)){sc=-950000;deadCnt++}
-else sc=-value(pbq)
-if(sc<minSc){minSc=sc;worstIdx=pi}
-sum+=sc;pbqs.push(pbq)
+let pbq=applyOwnToParticle(particles[pi],q)
+if(danger(pbq,s.t))deadCnt++
+if(pi===0)sc0=(!pbq.b.includes(ek)&&vNow[q.last[1]])?950000:danger(pbq,s.t)?-950000:-value(pbq)
+pbqs.push(pbq)
 }
-let deadFrac=deadCnt/P,meanSc=sum/P
+let deadFrac=deadCnt/P
 let bias=fogBias(q,pbqs[0],vq)
-let base=(histCount.get(posKey(q))||0)>=2?0:deadFrac===1?-950000:(0.65*meanSc+0.35*minSc-45000*deadFrac+bias)
-return {real:q,pbqs,worstIdx,deadFrac,bias,base}
+let base=(histCount.get(posKey(q))||0)>=2?0:deadFrac===1?-950000:(sc0-45000*deadFrac+bias)
+return {real:q,pbq0:pbqs[0],deadFrac,bias,base}
 })
 function pickPair(rows){
 let safe=rows[0][0].deadFrac===0?rows.filter(x=>x[0].deadFrac===0):rows
@@ -410,27 +408,15 @@ let rows=pairs.map(p=>[p,p.base])
 rows.sort((a,b)=>b[1]-a[1])
 let best=pickPair(rows),depth=0
 if(typeof self!=='undefined')postMessage({partial:best})
-let S=Math.min(P,level===0?2:level===1?3:4)
 try{
 let ordered=rows.map(x=>x[0])
-for(let d=1;d<=[1,3,5][level];d++){
+// Full Standard depth on primary belief board + multi-particle king-safety guard!
+for(let d=1;d<=[2,4,6][level];d++){
 let a=-Infinity,nextRows=[]
 for(let p of ordered){
 if((histCount.get(posKey(p.real))||0)>=2){nextRows.push([p,0]);continue}
 if(p.deadFrac===1){nextRows.push([p,-950000]);continue}
-let idxs=[p.worstIdx]
-for(let k=0;k<P&&idxs.length<S;k++)if(k!==p.worstIdx)idxs.push(k)
-let sum=0,minSc=Infinity,dCnt=0
-for(let pi of idxs){
-let pbq=p.pbqs[pi],sc
-if(!pbq.b.includes(ek)&&vNow[p.real.last[1]])sc=950000
-else if(danger(pbq,s.t)){sc=-950000;dCnt++}
-else sc=-solve(pbq,d-1,-Infinity,margin-a,1)
-if(sc<minSc)minSc=sc
-sum+=sc
-}
-let df=dCnt/idxs.length
-let v=df===1?-950000:(0.65*(sum/idxs.length)+0.35*minSc-45000*df+.55*p.bias)
+let v=(!p.pbq0.b.includes(ek)&&vNow[p.real.last[1]])?950000:(danger(p.pbq0,s.t)?-950000:-solve(p.pbq0,d-1,-Infinity,margin-a,1))-45000*p.deadFrac+.45*p.bias
 nextRows.push([p,v])
 if(v>a)a=v
 if(a>=940000)break
@@ -468,26 +454,24 @@ function patchHtmlV4(fileName, isChess) {
   let doc = fs.readFileSync(path.join(root, 'src', fileName), 'utf8');
   const tag = isChess ? 'chess' : 'xiangqi';
 
-  // CSS: .hitRing pulsing amber impact animation & .chkPath highlight
-  const v4Css = `
-@keyframes hitPulse{0%{transform:scale(.75);opacity:1}70%{transform:scale(1.12);opacity:.85}100%{transform:scale(.9);opacity:.55}}
-.hitRing{transform-box:fill-box;transform-origin:center;animation:hitPulse 1.15s ease-in-out infinite}
-`.trim();
-  doc = replaceExact(doc, '.chkRing{animation:chkPulse 1.1s ease-in-out infinite}', '.chkRing{animation:chkPulse 1.1s ease-in-out infinite}\n' + v4Css, `${tag} v4 css`);
+  // Add calm heartbeat radial gradients into #board <defs> (inherited by split, replay, and demos via pfxHtml)
+  doc = replaceExact(
+    doc,
+    '<pattern id="hatch" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M0 16L16 0" stroke="#786744" opacity=".12" stroke-width="2"/></pattern>\n</defs>',
+    '<pattern id="hatch" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M0 16L16 0" stroke="#786744" opacity=".12" stroke-width="2"/></pattern>\n<radialGradient id="hbVig" cx="50%" cy="50%" r="68%"><stop offset="66%" stop-color="#dc3024" stop-opacity="0"/><stop offset="100%" stop-color="#dc3024" stop-opacity=".28"/></radialGradient><radialGradient id="hbSpot" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ff4838" stop-opacity=".46"/><stop offset="55%" stop-color="#ff4838" stop-opacity=".16"/><stop offset="100%" stop-color="#ff4838" stop-opacity="0"/></radialGradient></defs>',
+    `${tag} hb gradients`
+  );
 
-  // Keep authentic Fog copy (no check alerts by default)
-  doc = doc.replaceAll(
-    '仅可见己方棋子及合法可走格。无将军提示，吃掉对方将王即胜。',
-    '仅见己方视野，无将军提示，吃将王即胜。'
-  );
-  doc = doc.replaceAll(
-    '仅可见己方棋子及可到达的位置。无将军提示，吃掉对方将帅即胜。',
-    '仅见己方视野，无将军提示，吃将即胜。'
-  );
-  doc = doc.replaceAll(
-    '仅可见己方棋子及可到达的位置。无将军提示，吃掉对方国王即胜。',
-    '仅见己方视野，无将军提示，吃王即胜。'
-  );
+  // Chess: update win-rate explanation copy & remove stale "(按子力)" label
+  if (isChess) {
+    doc = doc.replaceAll('胜率估计（按子力）', '胜率估计');
+    doc = replaceExact(
+      doc,
+      '<details><summary>如何看子力？</summary>兵 1，马和象 3，车 5，后 9。曲线显示子力占比。胜率只按子力差粗估，未考虑战术和特殊规则。</details>',
+      '<details><summary>胜率怎么算？</summary>综合子力、棋子位置、王安全、通路兵、悬空子与特殊规则评估白胜、和棋、黑胜概率；未结束棋局不保证最终结果。</details>',
+      'ch real win rate help copy'
+    );
+  }
 
   // Split script
   const sStart = doc.indexOf('<script>') + 8;
@@ -520,7 +504,7 @@ return q}
     `${tag} script repHelpers`
   );
 
-  // 5) Enhance checkOverlay() with Heartbeat (fc=1), Attacker (fc=2), Attack Line (fc=3) + hbKingSq + hitOverlay()
+  // 5) Calm Heartbeat checkOverlay() (NO attacker source, NO attack line, NO king shaking, NO amber × hit alerts)
   const bw = isChess ? 800 : 900;
   const bh = isChess ? 800 : 1000;
   const oldCheckOverlay = `function checkOverlay(q,sideView){
@@ -543,85 +527,50 @@ if(id)return q.checks?.length?q.checks[0].to:-1
 return danger(q,sideView)?q.b.indexOf(sideView===1?'K':'k'):-1}
 function checkOverlay(q,sideView){
 let fc=(q.fogCheck??1)|0
-if(!q.fog||q.end||!fc||!sideView||sideView!==q.t)return ''
-if(fc===1){
+if(!q.fog||q.end||fc!==1||!sideView||sideView!==q.t)return ''
 let kSq=hbKingSq(q,sideView)
 if(kSq<0)return ''
 let kx=X(kSq),ky=Y(kSq)
-return '<g pointer-events="none"><rect class="hbEdge" x="6" y="6" width="${bw - 12}" height="${bh - 12}" rx="12" fill="none" stroke="#ff331f" stroke-width="16"/><rect class="hbEdge" x="18" y="18" width="${bw - 36}" height="${bh - 36}" rx="10" fill="none" stroke="#ff331f" stroke-width="24" opacity=".24"/><circle class="hbPulse" cx="'+kx+'" cy="'+ky+'" r="47" fill="#ff2e1a20" stroke="#ff4b36" stroke-width="5"/><circle class="hbPulse" cx="'+kx+'" cy="'+ky+'" r="34" fill="none" stroke="#ff8268" stroke-width="2.5" opacity=".7"/></g>'
-}
-let list=id&&Array.isArray(q.checks)?q.checks:getChecks(q,sideView)
-if(!list.length)return ''
-let out='<g pointer-events="none">'
-for(let c of list){
-if(fc>=3&&Array.isArray(c.path)){
-for(let u of c.path)out+='<rect x="'+(X(u)-50)+'" y="'+(Y(u)-50)+'" width="100" height="100" fill="#ff4d2e" opacity=".18"/>'
-}
-out+=frame(c.to,'#ff4d2e')
-out+='<circle class="chkRing" cx="'+X(c.from)+'" cy="'+Y(c.from)+'" r="44" fill="#ff3b1d33" stroke="#ff5a3c" stroke-width="5"/>'
-if(fc>=3){
-out+='<line x1="'+X(c.from)+'" y1="'+Y(c.from)+'" x2="'+X(c.to)+'" y2="'+Y(c.to)+'" stroke="#ff5a3c" stroke-width="6" stroke-dasharray="14 10" stroke-linecap="round" opacity=".9"/>'
-}
-}
-return out+'</g>'}
-function unseenHitSq(q,sideView,vis){
-if(!q||!q.fog||q.end||!sideView||!vis||sideView!==q.t)return -1
-let sq=id?(q.hitSq??-1):(q.took===sideView&&q.last?(q.pass>=0?q.pass:(q.dest??q.last[1])):-1)
-return sq>=0&&!vis[sq]?sq:-1}
-function hitOverlay(q,sideView,vis){
-let sq=unseenHitSq(q,sideView,vis)
-if(sq<0)return ''
-let cx=X(sq),cy=Y(sq)
-return '<g pointer-events="none"><circle class="hitRing" cx="'+cx+'" cy="'+cy+'" r="40" fill="#ff8f1f30" stroke="#ffa033" stroke-width="5"/><path d="M'+(cx-16)+' '+(cy-16)+'L'+(cx+16)+' '+(cy+16)+'M'+(cx+16)+' '+(cy-16)+'L'+(cx-16)+' '+(cy+16)+'" stroke="#ffb35c" stroke-width="6" stroke-linecap="round"/></g>'}`;
-  js = replaceExact(js, oldCheckOverlay, newCheckOverlay, `${tag} checkOverlay+hitOverlay`);
+return '<g pointer-events="none"><rect class="hbVignette" width="${bw}" height="${bh}" fill="url(#hbVig)"/><circle class="hbGlow" cx="'+kx+'" cy="'+ky+'" r="56" fill="url(#hbSpot)"/><circle class="hbRipple" cx="'+kx+'" cy="'+ky+'" r="42" fill="none" stroke="#ff5542" stroke-width="3.2"/></g>'}
+function hitOverlay(){return ''}`;
+  js = replaceExact(js, oldCheckOverlay, newCheckOverlay, `${tag} calm checkOverlay`);
 
-  // 6) singleSideSvg() includes hitOverlay and wraps hbKing
-  js = replaceExact(
-    js,
-    "let ps=q.b.map((p,i)=>p==='.'||!vis[i]?'':piece(p,i,false)).join('')",
-    "let hkS=hbKingSq(q,sideView)\nlet ps=q.b.map((p,i)=>p==='.'||!vis[i]?'':(i===hkS?'<g class=\"hbKing\">'+piece(p,i,false)+'</g>':piece(p,i,false))).join('')",
-    `${tag} singleSideSvg hbKing`
-  );
+  // 6) singleSideSvg() stays clean (no shaking, no hit markers)
   js = replaceExact(
     js,
     "let fg=fogView({...q,end:''},vis)+checkOverlay({...q,end:''},sideView)",
-    "let fg=fogView({...q,end:''},vis)+checkOverlay({...q,end:''},sideView)+hitOverlay({...q,end:''},sideView,vis)",
-    `${tag} singleSideSvg hitOverlay`
+    "let fg=fogView({...q,end:''},vis)+checkOverlay({...q,end:''},sideView)",
+    `${tag} singleSideSvg clean`
   );
 
-  // 7) render() shows checkOverlay in Global View & hitOverlay in single-side view + hbKing
+  // 7) render() shows calm checkOverlay in Global View & single-side view
   js = replaceExact(
     js,
     "if($('fog'))$('fog').innerHTML=(vis?fogView(s,vis):'')+(vsChk?checkOverlay(s,vsChk):'')",
-    "let hkLive=globalFog?hbKingSq(s,s.t):(vsChk?hbKingSq(s,vsChk):-1)\nif(hkLive>=0)$('pieces').querySelector('[data-i=\"'+hkLive+'\"]')?.classList.add('hbKing')\nif($('fog'))$('fog').innerHTML=(vis?fogView(s,vis):'')+(globalFog?checkOverlay(s,s.t):(vsChk?checkOverlay(s,vsChk)+hitOverlay(s,vsChk,vis):''))",
-    `${tag} render global check+hitOverlay+hbKing`
+    "if($('fog'))$('fog').innerHTML=(vis?fogView(s,vis):'')+(globalFog?checkOverlay(s,s.t):(vsChk?checkOverlay(s,vsChk):''))",
+    `${tag} render global calm heartbeat`
   );
 
-  // 8) Replay showAt() shows checkOverlay in Global View & hitOverlay in single-side view
+  // 8) Replay showAt() shows calm checkOverlay (will be upgraded to persistent layers in apply-v5.mjs)
   js = replaceExact(
     js,
     "let rFog=rVis?fogView(q,rVis)+checkOverlay({...q,end:''},reviewFogSide):''",
-    "let rFog=rVis?fogView(q,rVis)+checkOverlay({...q,end:''},reviewFogSide)+hitOverlay({...q,end:''},reviewFogSide,rVis):(rGlobal?checkOverlay({...q,end:''},q.t):'')",
-    `${tag} replay global check+hitOverlay`
+    "let rFog=rVis?fogView(q,rVis)+checkOverlay({...q,end:''},reviewFogSide):(rGlobal?checkOverlay({...q,end:''},q.t):'')",
+    `${tag} replay global calm heartbeat`
   );
 
-  // 9) showCheck() alerts in Global View & Split View too, uses 杀气逼近 for Heartbeat, and flashes unseen hit notice
+  // 9) showCheck() alerts calmly ("被攻击") without capture toast clutter
   js = replaceExact(
     js,
     "let fogChk=s.fog&&((s.fogCheck??1)|0)>=1&&(mode===0&&practice&&(liveFogView===0||liveFogView===2)?false:(id?!!s.checks?.length:viewerSide()===s.t&&danger(s,s.t)))",
-    "let fogChk=s.fog&&((s.fogCheck??1)|0)>=1&&(mode===0&&practice&&(liveFogView===0||liveFogView===2)?danger(s,s.t):(id?!!s.checks?.length:viewerSide()===s.t&&danger(s,s.t)))",
+    "let fogChk=s.fog&&((s.fogCheck??1)|0)===1&&(mode===0&&practice&&(liveFogView===0||liveFogView===2)?danger(s,s.t):(id?!!s.checks?.length:viewerSide()===s.t&&danger(s,s.t)))",
     `${tag} showCheck all views`
   );
   js = replaceExact(
     js,
     "r.classList.toggle('inCheck',alert)\n}",
-    `if(alert&&s.fog&&((s.fogCheck??1)|0)===1){r.textContent=bi('杀气逼近','Danger sensed');r.dataset.ply=s.k}
-if(!alert&&s.fog&&!s.end&&ready){
-let hvs=viewerSide(),hsq=hvs?unseenHitSq(s,hvs,getVis(s)):-1
-if(hsq>=0){r.textContent=bi(dataSquare(hsq)+' 棋子被吃','Piece captured at '+dataSquare(hsq));r.dataset.ply=s.k}
-}
-r.classList.toggle('inCheck',alert)\n}`,
-    `${tag} showCheck unseen hit text`
+    "if(alert&&s.fog&&((s.fogCheck??1)|0)===1){r.textContent=bi('被攻击','Under attack');r.dataset.ply=s.k}\nr.classList.toggle('inCheck',alert)\n}",
+    `${tag} showCheck calm label`
   );
 
   // 10) think() sends compact frames (for sequential particle belief), posKey history & lastOwn to AI worker
@@ -652,8 +601,73 @@ r.classList.toggle('inCheck',alert)\n}`,
     `${tag} replay checkRepDraw`
   );
 
-  // 13) panel() displays repetition & 50/60-move draw reasons clearly
+  // 13) panel() displays repetition & 50/60-move draw reasons + Chess real evaluation-based win probability
   if (isChess) {
+    js = replaceExact(
+      js,
+      `function evaluatePosition(q){
+let a=material(q,1),b=material(q,-1)
+return a+b?[a/(a+b),0,b/(a+b)]:[.5,0,.5]}`,
+      `const chTargets={};for(let p of 'rnbqkp')chTargets[p]=Array.from({length:64},(_,i)=>Array.from({length:64},(_,j)=>j).filter(j=>{let a=Math.abs(j%8-i%8),b=Math.abs((j/8|0)-(i/8|0));return p==='n'?a*b===2:p==='p'?a<=1&&b<=2:p==='k'?(Math.max(a,b)===1||a===2&&!b):!a||!b||a===b}))
+${CHESS_EVAL_JS.replaceAll('targets[', 'chTargets[')}
+const chWinW={std:${JSON.stringify(trained.chess.standard.weights.eval)},push:${JSON.stringify(trained.chess.push.weights.res)},collapse:${JSON.stringify(trained.chess.collapse.weights.res)},bomb:${JSON.stringify(trained.chess.bomb.weights.res)}}
+const chEvalCache=new WeakMap()
+function chessEvalCp(q){
+if(q.end)return q.end==='白方胜'?10000:q.end==='黑方胜'?-10000:0
+if(!q.fog&&tactic(q).includes('可一步取胜'))return q.t===1?3500:-3500
+let cp=chStdEval(q,chWinW.std)*q.t+18*q.t
+if(!q.standard&&!q.fog){
+let rw=q.bomb?chWinW.bomb:q.c?chWinW.collapse:chWinW.push
+let rf=chModeRes(q),rb=0;for(let i=0;i<rf.length;i++)rb+=rf[i]*rw[i]
+cp+=rb*140*q.t
+}
+let wChk=danger(q,-q.t)?1:0,bChk=danger(q,q.t)?1:0
+cp+=65*(q.t===1?wChk-bChk:bChk-wChk)
+if(!q.fog){
+let bestGain=0,opp={...q,t:-q.t}
+for(let i=0;i<64;i++){
+if(side(q.b[i])!==q.t)continue
+let attV=chMat[q.b[i].toLowerCase()]||100
+for(let j=0;j<64;j++){
+if(side(q.b[j])!==-q.t||!can(q,i,j))continue
+let vicV=chMat[q.b[j].toLowerCase()]||100
+if(vicV>=9000)continue
+let defended=false
+for(let ei=0;ei<64;ei++){if(side(q.b[ei])===-q.t&&ei!==j&&can(opp,ei,j)){defended=true;break}}
+let gain=defended?vicV-attV:vicV
+if(gain>bestGain)bestGain=gain
+}}
+if(bestGain>0)cp+=0.65*Math.min(950,bestGain)*q.t
+}
+return Math.max(-3500,Math.min(3500,cp))}
+function evaluatePosition(q){
+if(q.end)return ['白方胜','和棋','黑方胜'].map(v=>+(v===q.end))
+if(chEvalCache.has(q))return chEvalCache.get(q)
+let cp=chessEvalCp(q),pWin=1/(1+Math.exp(-0.00368208*cp))
+let phase=0;for(let p of q.b){let a=p.toLowerCase();if(a==='q')phase+=4;else if(a==='r')phase+=2;else if(a==='b'||a==='n')phase+=1}
+let eg=Math.max(0,1-phase/24)
+let draw=Math.abs(cp)>=3000?0:Math.min(0.42,(0.18+0.22*eg)*Math.exp(-Math.pow(cp/260,2)))
+let out=[pWin*(1-draw),draw,(1-pWin)*(1-draw)]
+chEvalCache.set(q,out);return out}`,
+      'ch real evaluatePosition'
+    );
+    js = replaceExact(
+      js,
+      `function oddsView(node,q){
+let a=material(q,1),b=material(q,-1),p=evaluatePosition(q)[0]*100
+let chance=q.end?(q.end==='白方胜'?100:q.end==='黑方胜'?0:50):Math.round(100/(1+Math.exp((b-a)/5)))
+p=chance;node.innerHTML='<div class="percent"><b>白方 '+chance+'%'+'</b><b>黑方 '+(100-chance)+'%</b></div><div class="strip"><i style="width:'+p+'%"></i><i></i><i style="width:'+(100-p)+'%"></i></div>'}`,
+      `function oddsView(node,q){
+let [rw,rd,rb]=evaluatePosition(q),pw=Math.round(rw*100),pd=Math.round(rd*100),pb=Math.max(0,100-pw-pd)
+node.innerHTML='<div class="percent"><b>白方 '+pw+'%</b><span>和 '+pd+'%</span><b>黑方 '+pb+'%</b></div><div class="strip"><i style="width:'+pw+'%"></i><i style="width:'+pd+'%"></i><i style="width:'+pb+'%"></i></div>'}`,
+      'ch real oddsView 3-segment'
+    );
+    js = replaceExact(
+      js,
+      "if(change)events.push('白方子力占比 '+(change>0?'+':'')+change+' 个百分点')",
+      "if(change)events.push('白方胜率 '+(change>0?'+':'')+change+'%')",
+      'ch replay delta label'
+    );
     js = replaceExact(
       js,
       "s.end==='和棋'?(s.standard?'逼和 · 无棋可走':s.b.includes('k')?'旧版和棋':'双王同时出局')",

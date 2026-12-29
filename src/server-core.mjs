@@ -96,7 +96,7 @@ function aim(q){
 }
 function initial(n,d,c,bomb,show,seed,settings,fog=false,standard=false,fogCheck=1){
  if(standard)return {...start(5,1,false),standard:true,classic:true,freedom:0,flying:true,stale:false,show:!!show}
- if(fog)return {...start(5,1,false),fog:true,fogCheck:[0,1,2,3].includes(fogCheck)?fogCheck:1,classic:true,freedom:0,flying:true,stale:false,show:false}
+ if(fog)return {...start(5,1,false),fog:true,fogCheck:[0,1].includes(fogCheck)?fogCheck:1,classic:true,freedom:0,flying:true,stale:false,show:false}
  let q={...start(n,d,c),stale:bomb&&false,show:!!show}
  return bomb?aim({...q,bomb:true,freedom:[0,1,2].includes(settings?.freedom)?settings.freedom:2,flying:settings?.flying??false,classic:true,seed,zone:{...blastConfig(q.b.length,settings),freedom:settings?.freedom??2,flying:settings?.flying??false}}):q
 }
@@ -125,11 +125,6 @@ vis[i]=1
 for(let j=0;j<n;j++)if(can(probe,i,j))vis[j]=1
 }
 let fc=(s.fogCheck??1)|0
-if(fc>=2&&t===s.t){
-for(let c of getChecks(s,t)){
-vis[c.from]=1
-if(fc>=3)for(let u of c.path)vis[u]=1
-}}
 return vis}
 function maskState(s,t){
 let vis=visible(s,t),b=s.b.map((p,i)=>vis[i]?p:'.')
@@ -149,8 +144,7 @@ else{
 let a=vis[s.last[0]]?s.last[0]:-1,bIdx=vis[s.last[1]]?s.last[1]:-1
 if(bIdx>=0){last=[a,bIdx];dest=bIdx}
 }}
-let fc=(s.fogCheck??1)|0,checks=[]
-if(fc>=1&&t===s.t){let raw=getChecks(s,t);checks=fc===1?(raw.length?[{to:raw[0].to}]:[]):fc===2?raw.map(c=>({from:c.from,to:c.to})):raw}
+let fc=(s.fogCheck??1)|0,checks=fc===1&&t===s.t&&danger(s,t)?[{to:s.b.indexOf(t===1?'K':'k')}]:[]
 let hitSq=s.took===t?(s.pass>=0?s.pass:(s.dest??(s.last?s.last[1]:-1))):-1
 return {...s,b,vis:Array.from(vis,v=>v?'1':'0').join(''),legal,last,dest,checks,hitSq,took:s.took===t?1:0}}
 function posKey(s){return s.b.join('')+'|'+s.t+'|'+s.l+','+s.r+(s.bomb?'|'+(s.targets||[]).join(','):'')}
@@ -184,7 +178,7 @@ if(!Number.isInteger(n)||n<1||n>30||![1,-1].includes(d))return
 let black=o.seat===1||o.seat===2&&Math.random()<.5
 let tBase=[0,180,300,600,900,1800].includes(o.time)?o.time*1000:0
 let tInc=tBase&&[0,3,5,10].includes(o.inc)?o.inc*1000:0
-r={[black?'black':'red']:key,s:initial(n,d,!!c,!!o.bomb,o.show===true,Math.floor(Math.random()*4294967296),o.zone,o.fog===true,o.standard===true,[0,1,2,3].includes(o.fogCheck)?o.fogCheck:1)};if(!r.s.bomb&&!r.s.fog&&!r.s.standard)r.s.stale=o.stale===true;if(!r.s.bomb&&!r.s.fog&&!r.s.standard&&o.shuffle===true){r.s.shuffle=true;r.s.flow=Math.floor(Math.random()*4294967296)}
+r={[black?'black':'red']:key,s:initial(n,d,!!c,!!o.bomb,o.show===true,Math.floor(Math.random()*4294967296),o.zone,o.fog===true,o.standard===true,[0,1].includes(o.fogCheck)?o.fogCheck:1)};if(!r.s.bomb&&!r.s.fog&&!r.s.standard)r.s.stale=o.stale===true;if(!r.s.bomb&&!r.s.fog&&!r.s.standard&&o.shuffle===true){r.s.shuffle=true;r.s.flow=Math.floor(Math.random()*4294967296)}
 if(tBase>0)r.clock={base:tBase,inc:tInc,ms:[tBase,tBase],since:0,active:0}
 }
 let now=Date.now()
@@ -341,7 +335,7 @@ function aim(q){
 }
 function initial(n,d,c,bomb,show,seed,settings,fog=false,standard=false,fogCheck=1){
  if(standard)return {...start(5,1,false),standard:true,classic:true,rights:15,ep:-1,stale:true,show:!!show}
- if(fog)return {...start(5,1,false),fog:true,fogCheck:[0,1,2,3].includes(fogCheck)?fogCheck:1,classic:true,rights:15,ep:-1,stale:true,show:false}
+ if(fog)return {...start(5,1,false),fog:true,fogCheck:[0,1].includes(fogCheck)?fogCheck:1,classic:true,rights:15,ep:-1,stale:true,show:false}
  let q={...start(n,d,c),stale:bomb&&true,rights:15,show:!!show}
  return bomb?aim({...q,bomb:true,classic:true,seed,zone:blastConfig(q.b.length,settings)}):q
 }
@@ -371,11 +365,6 @@ for(let j=0;j<n;j++)if(can(probe,i,j))vis[j]=1
 }
 if(probe.ep>=0){for(let i=0;i<n;i++){if(side(s.b[i])===t&&s.b[i].toLowerCase()==='p'&&can(probe,i,probe.ep)){vis[probe.ep+8*t]=1;break}}}
 let fc=(s.fogCheck??1)|0
-if(fc>=2&&t===s.t){
-for(let c of getChecks(s,t)){
-vis[c.from]=1
-if(fc>=3)for(let u of c.path)vis[u]=1
-}}
 return vis}
 function maskState(s,t){
 let vis=visible(s,t),b=s.b.map((p,i)=>vis[i]?p:'.')
@@ -402,8 +391,7 @@ for(let i=0;i<64;i++)if(side(s.b[i])===t&&s.b[i].toLowerCase()==='p'&&can(s,i,s.
 let rook=s.rook
 if(s.t===t&&rook&&!vis[rook[0]]&&!vis[rook[1]])rook=null
 let pass=s.pass>=0&&vis[s.pass]?s.pass:-1
-let fc=(s.fogCheck??1)|0,checks=[]
-if(fc>=1&&t===s.t){let raw=getChecks(s,t);checks=fc===1?(raw.length?[{to:raw[0].to}]:[]):fc===2?raw.map(c=>({from:c.from,to:c.to})):raw}
+let fc=(s.fogCheck??1)|0,checks=fc===1&&t===s.t&&danger(s,t)?[{to:s.b.indexOf(t===1?'K':'k')}]:[]
 let hitSq=s.took===t?(s.pass>=0?s.pass:(s.dest??(s.last?s.last[1]:-1))):-1
 return {...s,b,vis:Array.from(vis,v=>v?'1':'0').join(''),legal,last,dest,ep,rook,pass,checks,hitSq,took:s.took===t?1:0}}
 function posKey(s){return s.b.join('')+'|'+s.t+'|'+(s.rights|0)+'|'+(s.ep??-1)+'|'+s.l+','+s.r+(s.bomb?'|'+(s.targets||[]).join(','):'')}
@@ -437,7 +425,7 @@ if(!Number.isInteger(n)||n<1||n>30||![1,-1].includes(d))return
 let black=o.seat===1||o.seat===2&&Math.random()<.5
 let tBase=[0,180,300,600,900,1800].includes(o.time)?o.time*1000:0
 let tInc=tBase&&[0,3,5,10].includes(o.inc)?o.inc*1000:0
-r={[black?'black':'red']:key,s:initial(n,d,!!c,!!o.bomb,o.show===true,Math.floor(Math.random()*4294967296),o.zone,o.fog===true,o.standard===true,[0,1,2,3].includes(o.fogCheck)?o.fogCheck:1)};if(!r.s.bomb&&!r.s.fog&&!r.s.standard)r.s.stale=o.stale===true;if(!r.s.bomb&&!r.s.fog&&!r.s.standard&&o.shuffle===true){r.s.shuffle=true;r.s.flow=Math.floor(Math.random()*4294967296)}
+r={[black?'black':'red']:key,s:initial(n,d,!!c,!!o.bomb,o.show===true,Math.floor(Math.random()*4294967296),o.zone,o.fog===true,o.standard===true,[0,1].includes(o.fogCheck)?o.fogCheck:1)};if(!r.s.bomb&&!r.s.fog&&!r.s.standard)r.s.stale=o.stale===true;if(!r.s.bomb&&!r.s.fog&&!r.s.standard&&o.shuffle===true){r.s.shuffle=true;r.s.flow=Math.floor(Math.random()*4294967296)}
 if(tBase>0)r.clock={base:tBase,inc:tInc,ms:[tBase,tBase],since:0,active:0}
 }
 let now=Date.now()

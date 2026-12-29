@@ -21,7 +21,7 @@ const MODE_META={
  squeeze:{name:'挤压',desc:'每隔数步，推板前移挤压一列，挤出棋盘即出局。'},
  collapse:{name:'坍塌',desc:'每隔数步，边缘一列连同棋子下陷出局。'},
  bomb:{name:'轰炸',desc:'每隔数步，随机轰炸橙色标记区域。'},
- fog:{name:'迷雾',desc:'仅见己方视野，杀气心跳预警将军，吃将王即胜。'},
+ fog:{name:'迷雾',desc:'仅见己方视野，将王受击时预警，吃将王即胜。'},
  custom:{name:'自定义',desc:'自由组合玩法、间隔步数、方向与时间限制。'}
 };
 function parseRoute(rawPath){
@@ -289,15 +289,17 @@ selectRulesTab(target)
   // Sync URL when opening/closing #archive (history)
   js = replaceExact(
     js,
-    `btn.onclick=()=>{$('archive').close();openReview(rec)}
-list.append(btn)}
-$('archive').showModal()}`,
-    `btn.onclick=()=>{skipArchiveRestore=true;$('archive').close();openReview(rec)}
-list.append(btn)}
-if(!archiveReturnUrl&&!location.pathname.endsWith('/history'))archiveReturnUrl=location.pathname
+    `btn.onclick=()=>{$('archive').close();openReview(rec)}`,
+    `btn.onclick=()=>{skipArchiveRestore=true;$('archive').close();openReview(rec)}`,
+    `${tag} archives btn skipRestore`
+  );
+  js = replaceExact(
+    js,
+    "$('archive').showModal()}",
+    `if(!archiveReturnUrl&&!location.pathname.endsWith('/history'))archiveReturnUrl=location.pathname
 if(!routeBooting)syncUrl('/'+GAME_SLUG+'/history',false)
 $('archive').showModal()}`,
-    `${tag} archives url sync`
+    `${tag} archives show url sync`
   );
   js = replaceExact(
     js,

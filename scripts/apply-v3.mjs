@@ -67,11 +67,6 @@ vis[i]=1
 for(let j=0;j<n;j++)if(can(probe,i,j))vis[j]=1
 }${epBlock}
 let fc=(s.fogCheck??1)|0
-if(fc>=2&&t===s.t){
-for(let c of getChecks(s,t)){
-vis[c.from]=1
-if(fc>=3)for(let u of c.path)vis[u]=1
-}}
 return vis}
 `.trim();
 }
@@ -118,7 +113,7 @@ return [vc/N,ev/(N/2),-thr,shel/4,ep/2,mob/40,-hang/3,Math.tanh(mat/1500)]}
     "function initial(n,d,c,bomb,show,seed,settings,fog=false,standard=false){\n if(standard)return {...start(5,1,false),standard:true,classic:true,freedom:0,flying:true,stale:false,show:!!show}\n if(fog)return {...start(5,1,false),fog:true,classic:true,freedom:0,flying:true,stale:false,show:false}",
     `function initial(n,d,c,bomb,show,seed,settings,fog=false,standard=false,fogCheck=1){
  if(standard)return {...start(5,1,false),standard:true,classic:true,freedom:0,flying:true,stale:false,show:!!show}
- if(fog)return {...start(5,1,false),fog:true,fogCheck:[0,1,2,3].includes(fogCheck)?fogCheck:1,classic:true,freedom:0,flying:true,stale:false,show:false}`,
+ if(fog)return {...start(5,1,false),fog:true,fogCheck:[0,1].includes(fogCheck)?fogCheck:1,classic:true,freedom:0,flying:true,stale:false,show:false}`,
     'server xq initial fogCheck'
   );
   sx = replaceExact(
@@ -130,13 +125,13 @@ return [vc/N,ev/(N/2),-thr,shel/4,ep/2,mob/40,-hang/3,Math.tanh(mat/1500)]}
   sx = replaceExact(
     sx,
     "return {...s,b,vis:Array.from(vis,v=>v?'1':'0').join(''),legal,last,dest,took:s.took===t?1:0}}",
-    "let fc=(s.fogCheck??1)|0,checks=[]\nif(fc>=1&&t===s.t){let raw=getChecks(s,t);checks=fc===1?(raw.length?[{to:raw[0].to}]:[]):fc===2?raw.map(c=>({from:c.from,to:c.to})):raw}\nreturn {...s,b,vis:Array.from(vis,v=>v?'1':'0').join(''),legal,last,dest,checks,took:s.took===t?1:0}}",
+    "let fc=(s.fogCheck??1)|0,checks=fc===1&&t===s.t&&danger(s,t)?[{to:s.b.indexOf(t===1?'K':'k')}]:[]\nreturn {...s,b,vis:Array.from(vis,v=>v?'1':'0').join(''),legal,last,dest,checks,took:s.took===t?1:0}}",
     'server xq maskState checks'
   );
   sx = replaceExact(
     sx,
     "o.zone,o.fog===true,o.standard===true)}",
-    `o.zone,o.fog===true,o.standard===true,[0,1,2,3].includes(o.fogCheck)?o.fogCheck:1)}`,
+    `o.zone,o.fog===true,o.standard===true,[0,1].includes(o.fogCheck)?o.fogCheck:1)}`,
     'server xq room fogCheck'
   );
 
@@ -146,7 +141,7 @@ return [vc/N,ev/(N/2),-thr,shel/4,ep/2,mob/40,-hang/3,Math.tanh(mat/1500)]}
     "function initial(n,d,c,bomb,show,seed,settings,fog=false,standard=false){\n if(standard)return {...start(5,1,false),standard:true,classic:true,rights:15,ep:-1,stale:true,show:!!show}\n if(fog)return {...start(5,1,false),fog:true,classic:true,rights:15,ep:-1,stale:true,show:false}",
     `function initial(n,d,c,bomb,show,seed,settings,fog=false,standard=false,fogCheck=1){
  if(standard)return {...start(5,1,false),standard:true,classic:true,rights:15,ep:-1,stale:true,show:!!show}
- if(fog)return {...start(5,1,false),fog:true,fogCheck:[0,1,2,3].includes(fogCheck)?fogCheck:1,classic:true,rights:15,ep:-1,stale:true,show:false}`,
+ if(fog)return {...start(5,1,false),fog:true,fogCheck:[0,1].includes(fogCheck)?fogCheck:1,classic:true,rights:15,ep:-1,stale:true,show:false}`,
     'server ch initial fogCheck'
   );
   sw = replaceExact(
@@ -158,13 +153,13 @@ return [vc/N,ev/(N/2),-thr,shel/4,ep/2,mob/40,-hang/3,Math.tanh(mat/1500)]}
   sw = replaceExact(
     sw,
     "return {...s,b,vis:Array.from(vis,v=>v?'1':'0').join(''),legal,last,dest,ep,rook,pass,took:s.took===t?1:0}}",
-    "let fc=(s.fogCheck??1)|0,checks=[]\nif(fc>=1&&t===s.t){let raw=getChecks(s,t);checks=fc===1?(raw.length?[{to:raw[0].to}]:[]):fc===2?raw.map(c=>({from:c.from,to:c.to})):raw}\nreturn {...s,b,vis:Array.from(vis,v=>v?'1':'0').join(''),legal,last,dest,ep,rook,pass,checks,took:s.took===t?1:0}}",
+    "let fc=(s.fogCheck??1)|0,checks=fc===1&&t===s.t&&danger(s,t)?[{to:s.b.indexOf(t===1?'K':'k')}]:[]\nreturn {...s,b,vis:Array.from(vis,v=>v?'1':'0').join(''),legal,last,dest,ep,rook,pass,checks,took:s.took===t?1:0}}",
     'server ch maskState checks'
   );
   sw = replaceExact(
     sw,
     "o.zone,o.fog===true,o.standard===true)}",
-    `o.zone,o.fog===true,o.standard===true,[0,1,2,3].includes(o.fogCheck)?o.fogCheck:1)}`,
+    `o.zone,o.fog===true,o.standard===true,[0,1].includes(o.fogCheck)?o.fogCheck:1)}`,
     'server ch room fogCheck'
   );
 
@@ -189,7 +184,7 @@ function patchBrainV3(brain, isChess) {
       "function initial(n,d,c,bomb,show,seed,settings,fog=false,standard=false){\n if(standard)return {...start(5,1,false),standard:true,classic:true,freedom:0,flying:true,stale:false,show:!!show}\n if(fog)return {...start(5,1,false),fog:true,classic:true,freedom:0,flying:true,stale:false,show:false}",
       `function initial(n,d,c,bomb,show,seed,settings,fog=false,standard=false,fogCheck=${defFc}){
  if(standard)return {...start(5,1,false),standard:true,classic:true,freedom:0,flying:true,stale:false,show:!!show}
- if(fog)return {...start(5,1,false),fog:true,fogCheck:[0,1,2,3].includes(fogCheck)?fogCheck:${defFc},classic:true,freedom:0,flying:true,stale:false,show:false}`,
+ if(fog)return {...start(5,1,false),fog:true,fogCheck:[0,1].includes(fogCheck)?fogCheck:${defFc},classic:true,freedom:0,flying:true,stale:false,show:false}`,
       'brain xq initial fogCheck'
     );
   } else {
@@ -198,7 +193,7 @@ function patchBrainV3(brain, isChess) {
       "function initial(n,d,c,bomb,show,seed,settings,fog=false,standard=false){\n if(standard)return {...start(5,1,false),standard:true,classic:true,rights:15,ep:-1,stale:true,show:!!show}\n if(fog)return {...start(5,1,false),fog:true,classic:true,rights:15,ep:-1,stale:true,show:false}",
       `function initial(n,d,c,bomb,show,seed,settings,fog=false,standard=false,fogCheck=${defFc}){
  if(standard)return {...start(5,1,false),standard:true,classic:true,rights:15,ep:-1,stale:true,show:!!show}
- if(fog)return {...start(5,1,false),fog:true,fogCheck:[0,1,2,3].includes(fogCheck)?fogCheck:${defFc},classic:true,rights:15,ep:-1,stale:true,show:false}`,
+ if(fog)return {...start(5,1,false),fog:true,fogCheck:[0,1].includes(fogCheck)?fogCheck:${defFc},classic:true,rights:15,ep:-1,stale:true,show:false}`,
       'brain ch initial fogCheck'
     );
   }
@@ -309,13 +304,13 @@ body:not(.starting) main.splitFog{max-width:min(100%,max(320px,calc((100svh - 29
 @keyframes fogFade{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:none}}
 @keyframes chkPulse{0%,100%{opacity:.95}50%{opacity:.55}}
 .chkRing{animation:chkPulse 1.1s ease-in-out infinite}
-@keyframes hbRing{0%,100%{transform:scale(.9);opacity:.42}14%{transform:scale(1.16);opacity:1}28%{transform:scale(.96);opacity:.55}42%{transform:scale(1.12);opacity:.92}68%{transform:scale(.9);opacity:.38}}
-@keyframes hbVignette{0%,100%{opacity:.18}14%{opacity:.58}28%{opacity:.26}42%{opacity:.5}68%{opacity:.16}}
-@keyframes hbQuake{0%,50%,100%{translate:0 0}12%{translate:-2.5px 1px}20%{translate:2.5px -1px}36%{translate:-2px -1px}44%{translate:2px 1px}}
-.hbPulse{transform-box:fill-box;transform-origin:center;animation:hbRing 1.25s ease-in-out infinite}
-.hbEdge{animation:hbVignette 1.25s ease-in-out infinite}
-.hbKing{animation:hbQuake 1.25s ease-in-out infinite}
-@media(prefers-reduced-motion:reduce){.hbPulse,.hbEdge,.hbKing{animation:none}}
+@keyframes hbRipple{0%{transform:scale(.76);opacity:.78}72%{transform:scale(1.24);opacity:0}100%{transform:scale(1.24);opacity:0}}
+@keyframes hbGlow{0%,100%{opacity:.26}50%{opacity:.58}}
+@keyframes hbBreath{0%,100%{opacity:.2}50%{opacity:.62}}
+.hbRipple{transform-box:fill-box;transform-origin:center;animation:hbRipple 1.65s cubic-bezier(.2,.7,.3,1) infinite}
+.hbGlow{transform-box:fill-box;transform-origin:center;animation:hbGlow 1.65s ease-in-out infinite}
+.hbVignette{animation:hbBreath 1.65s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.hbRipple,.hbGlow,.hbVignette{animation:none}}
 `;
 
   // Clean up earlier v2/fog CSS overrides cleanly
@@ -432,7 +427,7 @@ body:not(.starting) main.splitFog{max-width:min(100%,max(320px,calc((100svh - 29
   doc = replaceExact(
     doc,
     '<div class="setting">间隔步数<div class="step">',
-    `<div class="setting" id="fogCheckRow" hidden>将军提示<div class="choices" id="fogCheckPick"><button type="button" aria-pressed="${defFc === 0}">不提示</button><button type="button" aria-pressed="${defFc === 1}">杀气心跳</button><button type="button" aria-pressed="${defFc === 2}">攻击源</button><button type="button" aria-pressed="${defFc === 3}">攻击线路</button></div></div><div class="setting">间隔步数<div class="step">`,
+    `<div class="setting" id="fogCheckRow" hidden>将军提示<div class="choices" id="fogCheckPick"><button type="button" aria-pressed="${defFc === 0}">不提示</button><button type="button" aria-pressed="${defFc === 1}">杀气心跳</button></div></div><div class="setting">间隔步数<div class="step">`,
     `${tag} fogCheckRow inside advanced`
   );
 
@@ -462,7 +457,7 @@ body:not(.starting) main.splitFog{max-width:min(100%,max(320px,calc((100svh - 29
       "function initial(n,d,c,bomb,show,seed,settings,fog=false,standard=false){\n if(standard)return {...start(5,1,false),standard:true,classic:true,freedom:0,flying:true,stale:false,show:!!show}\n if(fog)return {...start(5,1,false),fog:true,classic:true,freedom:0,flying:true,stale:false,show:false}",
       `function initial(n,d,c,bomb,show,seed,settings,fog=false,standard=false,fogCheck=${defFc}){
  if(standard)return {...start(5,1,false),standard:true,classic:true,freedom:0,flying:true,stale:false,show:!!show}
- if(fog)return {...start(5,1,false),fog:true,fogCheck:[0,1,2,3].includes(fogCheck)?fogCheck:${defFc},classic:true,freedom:0,flying:true,stale:false,show:false}`,
+ if(fog)return {...start(5,1,false),fog:true,fogCheck:[0,1].includes(fogCheck)?fogCheck:${defFc},classic:true,freedom:0,flying:true,stale:false,show:false}`,
       'xq script initial fogCheck'
     );
   } else {
@@ -471,7 +466,7 @@ body:not(.starting) main.splitFog{max-width:min(100%,max(320px,calc((100svh - 29
       "function initial(n,d,c,bomb,show,seed,settings,fog=false,standard=false){\n if(standard)return {...start(5,1,false),standard:true,classic:true,rights:15,ep:-1,stale:true,show:!!show}\n if(fog)return {...start(5,1,false),fog:true,classic:true,rights:15,ep:-1,stale:true,show:false}",
       `function initial(n,d,c,bomb,show,seed,settings,fog=false,standard=false,fogCheck=${defFc}){
  if(standard)return {...start(5,1,false),standard:true,classic:true,rights:15,ep:-1,stale:true,show:!!show}
- if(fog)return {...start(5,1,false),fog:true,fogCheck:[0,1,2,3].includes(fogCheck)?fogCheck:${defFc},classic:true,rights:15,ep:-1,stale:true,show:false}`,
+ if(fog)return {...start(5,1,false),fog:true,fogCheck:[0,1].includes(fogCheck)?fogCheck:${defFc},classic:true,rights:15,ep:-1,stale:true,show:false}`,
       'ch script initial fogCheck'
     );
   }
@@ -612,7 +607,7 @@ updateCurtain()`,
   js = replaceExact(
     js,
     "else if(q.fog)return",
-    "else if(q.fog){let fc=(q.fogCheck??1)|0;if(fc===1&&(id?q.checks?.length:danger(q,q.t))){cue19('bass',.38,.62,0);cue19('bass',.26,.54,.19)}else if(fc>=2&&(id?q.checks?.length:danger(q,q.t)))fx('check');return}",
+    "else if(q.fog){let fc=(q.fogCheck??1)|0;if(fc===1&&(id?q.checks?.length:danger(q,q.t))){cue19('bass',.28,.66,0);cue19('bass',.18,.58,.22)}return}",
     `${tag} outcome fogCheck`
   );
 
@@ -884,11 +879,8 @@ $('reviewBoard').innerHTML=($('board').querySelector('defs').outerHTML+'<rect wi
     '将军提示|Check hint',
     '不提示|Off',
     '杀气心跳|Heartbeat',
-    '杀气逼近|Danger sensed',
-    '提示攻击源|Attacker',
-    '攻击源|Attacker',
-    '提示攻击线路|Attack line',
-    '攻击线路|Attack line',
+    '被攻击|Under attack',
+    '杀气逼近|Under attack',
     '轮到红方|Red\'s turn',
     '轮到白方|White\'s turn',
     '轮到黑方|Black\'s turn',

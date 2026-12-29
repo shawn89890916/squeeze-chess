@@ -221,15 +221,49 @@ function makeBrain(doc) {
   console.log('PASS: All 5 Xiangqi mode AIs run cleanly');
 }
 
-// 6. HTML sanity checks for v4
+// 6. HTML sanity checks for v4 (calm heartbeat, zero hitOverlay/×, zero hbKing shake, real Chess win rate)
 for (const [name, html] of [['xiangqi', xqHtml], ['chess', chHtml]]) {
-  assert.ok(html.includes('function hitOverlay('), `${name} has hitOverlay`);
   assert.ok(html.includes('function hbKingSq('), `${name} has hbKingSq`);
-  assert.ok(html.includes('hbPulse'), `${name} has hbPulse heartbeat animation`);
-  assert.ok(html.includes('杀气逼近'), `${name} has 杀气逼近 status text`);
+  assert.ok(html.includes('hbRipple') && html.includes('hbGlow') && html.includes('hbVig') && html.includes('hbSpot'), `${name} has calm heartbeat visuals`);
+  assert.equal(html.includes('hbKing"'), false, `${name} removed jittery hbKing shake class`);
+  assert.equal(html.includes('hitRing'), false, `${name} removed amber × hitRing`);
   assert.ok(html.includes('buildBeliefParticles'), `${name} has sequential particle belief AI`);
   assert.ok(html.includes('function checkRepDraw('), `${name} has checkRepDraw`);
   assert.ok(html.includes('三次重复局面 · 和棋'), `${name} shows repetition draw reason`);
   assert.ok(html.includes('checkOverlay(s,s.t)'), `${name} draws checkOverlay in Global View`);
+}
+// 7. Real Chess evaluation-based win probability tests
+{
+  const js = extractScript(chHtml);
+  const bi = js.indexOf('const brain="');
+  let k = bi + 'const brain="'.length;
+  while (k < js.length) { if (js[k] === '\\') { k += 2; continue; } if (js[k] === '"') break; k++; }
+  const brain = JSON.parse(js.slice(bi + 'const brain='.length, k + 1));
+  const evStart = js.indexOf('const chTargets=', k);
+  const evEnd = js.indexOf('const tactical=new WeakMap()', k);
+  assert.ok(evStart > 0 && evEnd > evStart, 'chess real evaluatePosition with chTargets extracted');
+  const ctx = vm.createContext({
+    Math, Number, Array, Uint8Array, Object, Map, Set, WeakMap,
+    tactic: () => '',
+  });
+  // Extract core rules ONLY (no brain `targets` global!) to verify client scope is 100% self-contained
+  const clientRules = js.slice(0, js.indexOf('const brain="'));
+  vm.runInContext(clientRules + '\n' + js.slice(evStart, evEnd) + '\nthis.api = { initial, evaluatePosition, chessEvalCp };', ctx);
+  assert.equal(ctx.targets, undefined, 'Client scope has no global targets leak');
+  const s0 = ctx.api.initial(5, 1, false, false, false, 1, null, false, true);
+  const [w0, d0, b0] = ctx.api.evaluatePosition(s0);
+  assert.ok(w0 > 0.35 && w0 < 0.55 && d0 > 0.12 && Math.abs(w0 + d0 + b0 - 1) < 1e-6, `Start pos balanced with draw%: [${w0.toFixed(2)}, ${d0.toFixed(2)}, ${b0.toFixed(2)}]`);
+
+  // Hanging White Queen on d4 attacked by Black Knight on c6 (equal material: K+Q+N vs k+q+n!) -> White win% crashes!
+  const bHang = Array(64).fill('.');
+  bHang[60] = 'K'; bHang[4] = 'k'; bHang[35] = 'Q'; bHang[3] = 'q'; bHang[57] = 'N'; bHang[18] = 'n';
+  const sHang = { ...s0, b: bHang, t: -1 };
+  const [wH] = ctx.api.evaluatePosition(sHang);
+  assert.ok(wH < 0.25, `Hanging White Queen (equal material!) must crash White win%, got ${(wH * 100).toFixed(1)}%`);
+
+  // Terminal win
+  const [wt, dt, bt] = ctx.api.evaluatePosition({ ...s0, end: '白方胜' });
+  assert.deepEqual([wt, dt, bt], [1, 0, 0]);
+  console.log(`PASS: Chess real win probability start=[${(w0*100).toFixed(0)}/${(d0*100).toFixed(0)}/${(b0*100).toFixed(0)}], hangingQ=${(wH*100).toFixed(1)}%`);
 }
 console.log('PASS: v4 HTML checks');

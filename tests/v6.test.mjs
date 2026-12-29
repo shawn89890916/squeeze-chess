@@ -82,7 +82,9 @@ for (const [name, html] of [['xiangqi', xqHtml], ['chess', chHtml]]) {
   // 60fps demo fixes
   assert.ok(html.includes('.demoBoard .stone,.demoBoard .figure,.demoBoard use{filter:none!important}'), `${name} strips drop-shadow filters inside demoBoard`);
   assert.ok(html.includes('__demoChainCache'), `${name} caches chain19 physics`);
-  assert.equal(html.includes('requestAnimationFrame(release)'), false, `${name} removed rAF polling loop in demoPush`);
+  const dpStart = html.indexOf('function demoPush(');
+  const dpSlice = html.slice(dpStart, html.indexOf('function demoFall(', dpStart));
+  assert.equal(dpSlice.includes('requestAnimationFrame(release)'), false, `${name} removed rAF polling loop in demoPush`);
   assert.ok(html.includes("document.addEventListener('visibilitychange',onVis)"), `${name} auto-pauses demo when tab hidden`);
   assert.ok(html.includes("if(!$('pick').hidden){homeDemoCtl?.stop();"), `${name} lazily mounts homeDemo only when lobby visible`);
 }

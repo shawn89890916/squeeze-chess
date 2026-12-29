@@ -62,7 +62,7 @@ let f=run(initial(5,1,false,false,false,1,null,true,false,fc),[[52,36],[12,28],[
 return [
 {s:f[0],viewSide:1,label:bi('仅见己方视野','See own vision only'),hold:1500},
 {s:f[1],viewSide:1,label:bi('推进开雾侦察','Advance to reveal fog'),hold:1700},
-{s:f[4],viewSide:1,label:fc===1?bi('杀气心跳 · 知险不知源','Heartbeat · Feel threat, not source'):fc===2?bi('将军标源 · 显示进攻子','Attacker · Reveals checking piece'):bi('将军显线 · 定位进攻方向','Attack line · Shows threat ray'),hold:2900}
+{s:f[4],viewSide:1,label:bi('被攻击预警 · 隐去攻击源','Under attack · Source hidden'),hold:2900}
 ]}
 `.trim()
     : `
@@ -108,7 +108,7 @@ let f=run(initial(5,1,false,false,false,1,null,true,false,fc),[[56,47],[19,22],[
 return [
 {s:f[0],viewSide:1,label:bi('仅见己方视野','See own vision only'),hold:1500},
 {s:f[1],viewSide:1,label:bi('推进开雾侦察','Advance to reveal fog'),hold:1700},
-{s:f[4],viewSide:1,label:fc===1?bi('杀气心跳 · 知险不知源','Heartbeat · Feel threat, not source'):fc===2?bi('将军标源 · 暗格被吃有标记','Attacker & blind hit alert'):bi('将军显线 · 暗格被吃有标记','Check ray & blind hit alert'),hold:2900}
+{s:f[4],viewSide:1,label:bi('被攻击预警 · 隐去攻击源','Under attack · Source hidden'),hold:2900}
 ]}
 `.trim();
 
@@ -157,11 +157,7 @@ if(dj>=0&&(!vis||vis[dj]))marks+=frame(dj,'#f7aa61')
 if(st.chk!=null)marks+=frame(st.chk,'#ff5820')
 gMarks.innerHTML=marks
 gPieces.innerHTML=pfxHtml(q.b.map((p,u)=>p==='.'||(vis&&!vis[u])?'':piece(p,u,false)).join(''),pfx)
-if(q.fog){
-let hk=hbKingSq({...q,end:''},st.viewSide||1)
-if(hk>=0)gPieces.querySelector('[data-i="'+hk+'"]')?.classList.add('hbKing')
-}
-gFog.innerHTML=pfxHtml(vis?fogView({...q,end:''},vis)+checkOverlay({...q,end:''},st.viewSide||1)+hitOverlay({...q,end:''},st.viewSide||1,vis):'',pfx)
+gFog.innerHTML=pfxHtml(vis?fogView({...q,end:''},vis)+checkOverlay({...q,end:''},st.viewSide||1):'',pfx)
 clearFx()
 return vis}
 let __demoChainCache=new Map()
@@ -432,7 +428,7 @@ if(k===0)return western?bi('标准规则，须解将，支持易位、过路兵�
 if(k===1)return bi('倒计时归零，先落子，推板再前移一列；挤出棋盘即出局。','When the timer hits 0, move first, then the wall pushes one file.')
 if(k===2)return bi('倒计时归零，先落子，边列下陷；格上棋子全部出局。','When the timer hits 0, move first, then the edge file sinks.')
 if(k===3)return bi('倒计时归零，先落子，橙色区域清场；区内棋子出局。','When the timer hits 0, move first, then marked squares clear.')
-return western?bi('仅见己方视野，被将军时触发杀气心跳，吃王即胜。','Own vision only. Heartbeat warns of unseen check; capture the king.'):bi('仅见己方视野，被将军时触发杀气心跳，吃将即胜。','Own vision only. Heartbeat warns of unseen check; capture the general.')}
+return western?bi('仅见己方视野，王受击预警且隐去来源，吃王即胜。','Own vision only. Attack alert hides source; capture the king.'):bi('仅见己方视野，将受击预警且隐去来源，吃将即胜。','Own vision only. Attack alert hides source; capture the general.')}
 function currentModeKind(st=s){return st?.standard?0:st?.fog?4:st?.bomb?3:st?.c?2:1}
 function selectRulesTab(k){
 rulesTab=k
@@ -510,7 +506,7 @@ if($('roomIntro'))$('roomIntro').addEventListener('close',()=>{riDemoCtl?.stop()
  $('hint').textContent=kind===0||kind===4?bi(desc[0],desc[1]):bi((interval?'每 '+interval+' 步，':'')+desc[0],desc[1]+(interval?' every '+interval+' moves':''))
  $('hint').insertAdjacentHTML('afterbegin',demo(kind));$('blastPanel').hidden=kind!==3`;
 
-  const newHintBlock = ` let desc=kind===0?[${isChess ? "'标准规则，须解将，无机关。','Standard rules. Resolve check.'" : "'传统规则，须应将，无机关。','Classic rules. Resolve check.'"}]:kind===4?[${isChess ? "'仅见己方视野，杀气心跳预警，吃王即胜。','Own vision. Heartbeat check alert.'" : "'仅见己方视野，杀气心跳预警，吃将即胜。','Own vision. Heartbeat check alert.'"}]:kind===3?['随机轰炸标记区，区内出局。','Clear marked blast zone.']:kind===2?['边列下陷，格上出局。','Outer file sinks.']:custom&&choice.directions===2?['随机一侧挤压一列。','Push from random side.']:custom&&choice.directions===1?['向左挤压一列。','Push left one file.']:['向右挤压一列。','Push right one file.']
+  const newHintBlock = ` let desc=kind===0?[${isChess ? "'标准规则，须解将，无机关。','Standard rules. Resolve check.'" : "'传统规则，须应将，无机关。','Classic rules. Resolve check.'"}]:kind===4?[${isChess ? "'仅见己方视野，受击预警，吃王即胜。','Own vision. Check alert, source hidden.'" : "'仅见己方视野，受击预警，吃将即胜。','Own vision. Check alert, source hidden.'"}]:kind===3?['随机轰炸标记区，区内出局。','Clear marked blast zone.']:kind===2?['边列下陷，格上出局。','Outer file sinks.']:custom&&choice.directions===2?['随机一侧挤压一列。','Push from random side.']:custom&&choice.directions===1?['向左挤压一列。','Push left one file.']:['向右挤压一列。','Push right one file.']
  let ht=kind===0||kind===4?bi(desc[0],desc[1]):bi((interval?'每 '+interval+' 步，':'')+desc[0],desc[1]+(interval?' every '+interval+' moves':''))
  $('hint').dataset.local=''
  $('hint').innerHTML='<span class="hintTxt">'+ht+'</span><button type="button" id="hintDemoBtn">'+bi('查看演示 ›','Demo ›')+'</button>'
@@ -550,6 +546,193 @@ if(id&&!out.s.end&&!document.querySelector('dialog[open]')){let ik='intro-'+id,s
     "$('examples').innerHTML=names.map((t,i)=>'<h3>'+t+'</h3>'+demo(i)+'<p>'+desc[i]+'</p>').join('')",
     "let el=$('examples');if(!el)return;el.innerHTML=names.map((t,i)=>'<h3>'+t+'</h3>'+demo(i)+'<p>'+desc[i]+'</p>').join('')",
     `${tag} guard examples()`
+  );
+
+  // 14b) Upgrade Replay #reviewBoard to real persistent-layer animated board!
+  const BW_R = isChess ? 800 : 900;
+  const BH_R = isChess ? 800 : 1000;
+  const W_R = isChess ? 8 : 9;
+  const H_R = isChess ? 8 : 10;
+  const revHelpers = `
+let reviewAnimTok=0,reviewPrevPtr=-1,reviewPrevBook=null,reviewPrevFog=null,__revChains=new Map()
+function ensureReviewLayers(svg){
+if(svg.querySelector('.rPieces'))return svg
+let defs=$('board').querySelector('defs').outerHTML.replaceAll('id="','id="re-').replaceAll('url(#','url(#re-')
+svg.innerHTML=defs+'<rect width="${BW_R}" height="${BH_R}" fill="url(#re-wood)"/><g class="rGrid" id="re-grid">'+$('grid').innerHTML+'</g><g class="rRiver" id="re-river"></g><g class="rWall"></g><g class="rTargets"></g><g class="rMarks"></g><g class="rVision" pointer-events="none"></g><g class="rPieces"></g><g class="rFog" pointer-events="none"></g><g class="rFx" pointer-events="none"></g>'
+return svg}
+function cancelReviewAnims(){
+reviewAnimTok++
+let rb=$('reviewBoard');if(!rb)return
+try{rb.getAnimations({subtree:true}).forEach(a=>a.cancel())}catch{}}
+function revFloor(svg,gWall,edge,q,fall=false,dOv=null){
+let x=edge*100,h=${BH_R},layer=document.createElementNS(svg.namespaceURI,'g')
+layer.setAttribute('class','pit17');layer.setAttribute('transform','translate('+x+' 0)')
+let d=dOv!=null?dOv:((edge===q.l&&!fall)||(fall&&edge<q.l)?1:-1)
+layer.innerHTML=pfxHtml(well18(d===1?100:0,h,d),'re-')
+for(let y=0;y<${H_R};y++){
+let top=y*100
+layer.insertAdjacentHTML('beforeend','<g transform="translate(0 '+top+')"><g class="slab17"><rect width="100" height="100" fill="#191c20" y="7"/><rect width="100" height="100" fill="#454951" y="3"/><svg width="100" height="100" viewBox="'+x+' '+top+' 100 100" overflow="hidden"><rect width="${BW_R}" height="'+h+'" fill="url(#re-wood)"/><use href="#re-grid"/><use href="#re-river"/></svg><rect x="1" y="1" width="98" height="98" fill="#ed7229" fill-opacity="'+(fall?0:.12)+'" stroke="'+(fall?'#16191d':'#ed833e')+'" stroke-width="2"/><path d="M2 97V2H98" stroke="#ffffff45" fill="none" stroke-width="2"/><rect class="shade18" width="100" height="100" fill="url(#re-shade18)" opacity="0"/></g></g>')
+}
+gWall.append(layer);if(!fall)layer.classList.add('quake17');return layer}
+function paintReviewStatic(svg,q,rGlobal,rVis,rSide){
+ensureReviewLayers(svg)
+let gRiver=svg.querySelector('.rRiver'),gWall=svg.querySelector('.rWall'),gTgt=svg.querySelector('.rTargets'),gMarks=svg.querySelector('.rMarks'),gVis=svg.querySelector('.rVision'),gPieces=svg.querySelector('.rPieces'),gFog=svg.querySelector('.rFog'),gFx=svg.querySelector('.rFx')
+let n=q.n-q.k%q.n
+gRiver.innerHTML=river(q)
+let turned=svg.classList.contains('turned')
+let wHtml=wallView(q,n)+(!q.c&&!q.bomb&&!q.fog&&!q.standard?badge17((q.d===1?q.l*100:(q.r+1)*100)-57*q.d,${BH_R},n,q):'')
+gWall.innerHTML=pfxHtml(turned?wHtml:wHtml.replaceAll('rotate(180)','rotate(0)'),'re-')
+if(q.c&&!q.bomb&&!q.fog&&!q.standard&&n===1&&!q.end&&q.l<q.r)revFloor(svg,gWall,q.d>0?q.l:q.r,q,false,q.d>0?1:-1)
+gTgt.innerHTML=pfxHtml(sights(q),'re-')
+let rDest=q.dest>=0&&(!rVis||rVis[q.dest])?frame(q.dest,'#28755b'):''
+gMarks.innerHTML=rDest
+gVis.innerHTML=rGlobal?pfxHtml(dualFogView(q),'re-'):''
+gPieces.innerHTML=pfxHtml(q.b.map((p,i)=>p==='.'||rVis&&!rVis[i]?'':piece(p,i,false)).join(''),'re-')
+let rFog=rVis?fogView(q,rVis)+checkOverlay({...q,end:''},rSide):(rGlobal?checkOverlay({...q,end:''},q.t):'')
+gFog.innerHTML=pfxHtml(rFog,'re-')
+gFx.replaceChildren()}
+function revPush(svg,prev,q,map,tok,done){
+let gWall=svg.querySelector('.rWall'),gRiver=svg.querySelector('.rRiver')
+let d=prev.d,edge=d===1?prev.l:prev.r,length=prev.r-prev.l+1
+let backing=gWall.children[1].cloneNode()
+backing.setAttribute('x',d===1?-100:${BW_R});backing.setAttribute('width',100);gWall.prepend(backing)
+let chute=gWall.children[1],ram=document.createElementNS(svg.namespaceURI,'g')
+for(let el of Array.from(gWall.children))if(el!==backing&&el!==chute)ram.append(el)
+gWall.append(ram)
+let keys=[[0,0],[.09,.052],[.29,.304],[.34,.30],[.42,.352],[.65,.68],[.69,.675],[.9,.99],[.93,1.009],[1,1]]
+let opts={duration:640,fill:'forwards'}
+const curve=t=>{let i=1;while(i<keys.length-1&&keys[i][0]<t)i++;let [a,l]=keys[i-1],[b,r]=keys[i],u=(t-a)/(b-a);return l+(r-l)*u*u*(3-2*u)}
+let falling=[],releaseTime=1
+let wall=ram.animate(keys.map(([offset,x])=>({offset,transform:'translateX('+100*d*x+'px)',easing:'ease-in-out'})),opts)
+gRiver.animate([{opacity:1},{opacity:0}],opts)
+for(let i=0;i<${H_R};i++){
+let n=0;while(n<length&&map[i*${W_R}+edge+d*n])n++
+if(!n)continue
+let ch=__revChains.get(n);if(!ch){ch=chain19(n,curve);__revChains.set(n,ch)}
+let {path}=ch
+if(n===length){let rIdx=path.findIndex(row=>row[n-1]>=.51);releaseTime=rIdx>=0?rIdx/192:1}
+let sampled=path.filter((_,z)=>z%9===0||z===path.length-1)
+for(let j=0;j<n;j++){
+let k=i*${W_R}+edge+d*j,node=map[k],lost=j===length-1
+if(lost)falling.push([node,k])
+node.animate(sampled.map(line=>{let u=lost?Math.min(.52,line[j]):line[j];return {transform:'translate('+(X(k)+100*d*u)+'px,'+Y(k)+'px)'}}),opts)
+}}
+let pending=1+(falling.length?1:0)
+const tick=()=>{if(--pending===0&&tok===reviewAnimTok)done()}
+wall.onfinish=tick
+if(falling.length){
+let fDelay=Math.round(releaseTime*640),lastFall=null
+for(let [node,k] of falling){
+let pos=(x,y,r,u)=>'translate('+(X(k)+d*x)+'px,'+(Y(k)+y)+'px) rotate('+d*r+'deg) scale('+u+',1)'
+lastFall=node.animate([{transform:pos(53,0,0,1),opacity:1},{transform:pos(66,2,6,.9),offset:.37,opacity:1},{transform:pos(95,18,27,.18),opacity:.1}],{duration:360,delay:fDelay,easing:'ease-in',fill:'forwards'})
+}
+lastFall.onfinish=tick}}
+function revFall(svg,prev,q,map,tok,done){
+let gWall=svg.querySelector('.rWall')
+let edge=q.l!==prev.l?prev.l:prev.r,d=edge===prev.l?1:-1
+gWall.querySelector('.pit17')?.remove()
+let layer=revFloor(svg,gWall,edge,prev,true,d)
+let clamp=v=>Math.min(1,Math.max(0,v))
+layer.querySelectorAll('.slab17').forEach((tile,y)=>{
+let k=y*${W_R}+edge,delay=y*28,sign=y%2?1:-1
+let opts={duration:520,delay,fill:'forwards'},faces=[],men=[],shade=[]
+for(let j=0;j<=14;j++){
+let t=j/14,u=clamp((t-.11)/.89),z=u*u,depth=1/(1+2.8*z)
+let tilt=(.82+.1*sign)*u*u*3.25,spin=d*sign*(.06*u+.31*z)
+let dx=-d*13*z,dy=43*z,matrix=(a,b,c)=>'rotate('+a+'rad) scale('+b+','+c+')'
+let stress=Math.sin(t*42)*clamp(1-4*t)*2.2
+faces.push({transform:'translate('+(dx+stress)+'px,'+dy+'px) '+matrix(spin,depth,depth*Math.cos(tilt)),opacity:1-clamp((t-.78)/.22)})
+shade.push({opacity:clamp(u*1.18)})
+let v=clamp((t-.19)/.81),scale=1/(1+2.4*v*v)
+men.push({transform:'translate('+(X(k)+dx+sign*7*v)+'px,'+(Y(k)+dy-12*Math.sin(v*Math.PI))+'px) '+matrix(-sign*v*v*.95,scale,scale*Math.cos(1.32*v*v)),opacity:1-clamp((v-.52)/.46)})
+}
+tile.style.transformOrigin='50px 50px'
+tile.animate(faces,opts);tile.querySelector('.shade18').animate(shade,opts)
+if(map[k])map[k].animate(men,opts)
+})
+layer.animate([{opacity:1},{opacity:1}],{duration:540+28*(${H_R}-1)}).onfinish=()=>{if(tok===reviewAnimTok)done()}}
+function revExplode(svg,prev,q,map,tok,done){
+let gFx=svg.querySelector('.rFx')
+for(let u of q.hit)if(map[u])map[u].animate([{transform:'translate('+X(u)+'px,'+Y(u)+'px) scale(1)',opacity:1},{transform:'translate('+X(u)+'px,'+Y(u)+'px) scale(.45)',opacity:0}],{duration:260,fill:'forwards'})
+let cores=prev.centers?.length?prev.centers:q.hit.filter(i=>map[i]).slice(0,10)
+let html=q.hit.map(i=>'<rect x="'+(X(i)-50)+'" y="'+(Y(i)-50)+'" width="101" height="101" fill="url(#re-heat)"/>').join('')
+html+=cores.map(i=>'<g transform="translate('+X(i)+' '+Y(i)+')"><circle class="fxShock" r="37" fill="none" stroke="#ffedac" stroke-width="6"/>'+Array.from({length:8},(_,j)=>'<g transform="rotate('+(j*45+i)+')"><path class="fxSpark" d="M0 6v'+(13+(j*7)%18)+'" stroke="'+(j%2?'#ffca65':'#fff8db')+'" stroke-width="5" stroke-linecap="round"/></g>').join('')+'</g>').join('')
+gFx.innerHTML=html
+gFx.querySelectorAll('.fxShock').forEach(e=>e.animate([{transform:'scale(.6)',opacity:1},{transform:'scale(3.2)',opacity:0}],{duration:400,fill:'forwards'}))
+gFx.querySelectorAll('.fxSpark').forEach((e,j)=>e.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY('+(70+j%7*10)+'px)',opacity:0}],{duration:340+j%5*30,fill:'forwards',easing:'ease-out'}))
+gFx.animate([{opacity:.15},{opacity:1,offset:.12},{opacity:.5,offset:.48},{opacity:0}],{duration:460}).onfinish=()=>{if(tok===reviewAnimTok)done()}}
+`.trim();
+
+  js = replaceExact(
+    js,
+    "function openReview(rec){",
+    revHelpers + "\nfunction openReview(rec){reviewPrevPtr=-1;reviewPrevBook=null;reviewPrevFog=null;cancelReviewAnims();",
+    `${tag} inject review animation engine`
+  );
+  js = replaceExact(
+    js,
+    `let rDest=q.dest>=0&&(!rVis||rVis[q.dest])?frame(q.dest,'#28755b'):''
+let rFog=rVis?fogView(q,rVis)+checkOverlay({...q,end:''},reviewFogSide):(rGlobal?checkOverlay({...q,end:''},q.t):'')
+$('reviewBoard').innerHTML=($('board').querySelector('defs').outerHTML+'<rect width="${BW_R}" height="${BH_R}" fill="url(#wood)"/>'+$('grid').innerHTML+river(q)+wallView(q,q.n-q.k%q.n)+(rGlobal?dualFogView(q):'')+rDest+q.b.map((p,i)=>p==='.'||rVis&&!rVis[i]?'':piece(p,i,false)).join('')+rFog+sights(q)).replaceAll('id="','id="re-').replaceAll('url(#','url(#re-').replaceAll('href="#model','href="#re-model')
+}`,
+    `let rb=$('reviewBoard')
+cancelReviewAnims()
+let tok=reviewAnimTok
+let canAnim=!reduced.matches&&reviewPrevBook===viewBook&&reviewPrevFog===reviewFogSide&&reviewPrevPtr>=0&&Math.abs(k-reviewPrevPtr)===1
+let prev=canAnim?shown[reviewPrevPtr]:null
+reviewPrevPtr=k;reviewPrevBook=viewBook;reviewPrevFog=reviewFogSide
+if(canAnim&&prev&&k>0&&q.last&&prev.k+1===q.k){
+let isPush=!q.c&&!q.bomb&&!q.fog&&!q.standard&&(q.l!==prev.l||q.r!==prev.r)
+let isCollapse=!!q.c&&(q.l!==prev.l||q.r!==prev.r)
+let isBomb=!!(q.hit&&q.hit.length)
+let finishR=()=>{if(tok===reviewAnimTok)paintReviewStatic(rb,q,rGlobal,rVis,reviewFogSide)}
+if(isPush||isCollapse||isBomb){
+let pVis=viewBook?.base?.fog&&(reviewFogSide===1||reviewFogSide===-1)?visible({...prev,end:''},reviewFogSide):null
+paintReviewStatic(rb,prev,rGlobal,pVis,reviewFogSide)
+let map=Array(${W_R*H_R}).fill(null)
+rb.querySelectorAll('.rPieces [data-i]').forEach(el=>{map[+el.dataset.i]=el})
+let [a,b]=q.last,mover=map[a],victim=map[b],ease='cubic-bezier(.22,.72,.25,1)'
+if(victim)victim.animate([{opacity:1},{opacity:0}],{duration:140,fill:'forwards'})
+if(mover){
+let mx=(X(a)+X(b))/2,my=(Y(a)+Y(b))/2-(rb.classList.contains('turned')?-12:12)
+let fl=mover.animate([{transform:'translate('+X(a)+'px,'+Y(a)+'px) scale(1)'},{transform:'translate('+mx+'px,'+my+'px) scale(1.08)',offset:.52},{transform:'translate('+X(b)+'px,'+Y(b)+'px) scale(1)'}],{duration:220,easing:ease})
+map[b]=mover;map[a]=null
+if(q.rook&&map[q.rook[0]]){let [ri,rj]=q.rook;map[ri].animate([{transform:'translate('+X(ri)+'px,'+Y(ri)+'px)'},{transform:'translate('+X(rj)+'px,'+Y(rj)+'px)'}],{duration:220,easing:ease});map[rj]=map[ri];map[ri]=null}
+fl.onfinish=()=>{
+if(tok!==reviewAnimTok)return
+if(victim)victim.remove()
+if(isBomb)revExplode(rb,prev,q,map,tok,finishR)
+else if(isCollapse)revFall(rb,prev,q,map,tok,finishR)
+else revPush(rb,prev,q,map,tok,finishR)
+}}else finishR()
+return}
+let pVis=viewBook?.base?.fog&&(reviewFogSide===1||reviewFogSide===-1)?visible({...prev,end:''},reviewFogSide):null
+paintReviewStatic(rb,q,rGlobal,rVis,reviewFogSide)
+let ease='cubic-bezier(.22,.72,.25,1)'
+let [a,b]=q.last,destIdx=q.dest>=0?q.dest:b
+let mover=rb.querySelector('.rPieces [data-i="'+destIdx+'"]')
+if(mover&&(!rVis||rVis[b])){
+let mx=(X(a)+X(b))/2,my=(Y(a)+Y(b))/2-(rb.classList.contains('turned')?-12:12)
+mover.animate([{transform:'translate('+X(a)+'px,'+Y(a)+'px) scale(1)'},{transform:'translate('+mx+'px,'+my+'px) scale(1.08)',offset:.52},{transform:'translate('+X(b)+'px,'+Y(b)+'px) scale(1)'}],{duration:260,easing:ease})
+}
+if(q.rook){let [ri,rj]=q.rook,rk=rb.querySelector('.rPieces [data-i="'+rj+'"]');if(rk&&(!rVis||rVis[rj]))rk.animate([{transform:'translate('+X(ri)+'px,'+Y(ri)+'px)'},{transform:'translate('+X(rj)+'px,'+Y(rj)+'px)'}],{duration:260,easing:ease})}
+let gFx=rb.querySelector('.rFx')
+if(prev.b[b]&&prev.b[b]!=='.'&&(!rVis||rVis[b])){
+gFx.insertAdjacentHTML('beforeend',pfxHtml('<g class="fxCap">'+piece(prev.b[b],b,false)+'</g>','re-'))
+gFx.lastElementChild?.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.55)'}],{duration:200,easing:'ease-out',fill:'forwards'})
+}
+if(q.fog&&rVis&&pVis){
+let rev='';for(let u=0;u<rVis.length;u++)if(!pVis[u]&&rVis[u])rev+='<rect x="'+(X(u)-50)+'" y="'+(Y(u)-50)+'" width="100" height="100" fill="#0e141b" opacity=".82"/>'
+if(rev){gFx.insertAdjacentHTML('beforeend','<g class="fxFog">'+rev+'</g>');gFx.lastElementChild?.animate([{opacity:1},{opacity:0}],{duration:360,easing:'ease-out',fill:'forwards'})}
+}
+}else if(canAnim&&prev&&prev.last&&prev.k-1===q.k&&!prev.c&&!prev.hit?.length&&prev.l===q.l&&prev.r===q.r){
+paintReviewStatic(rb,q,rGlobal,rVis,reviewFogSide)
+let [a,b]=prev.last,mover=rb.querySelector('.rPieces [data-i="'+a+'"]')
+if(mover&&(!rVis||rVis[a]))mover.animate([{transform:'translate('+X(b)+'px,'+Y(b)+'px)'},{transform:'translate('+X(a)+'px,'+Y(a)+'px)'}],{duration:190,easing:'cubic-bezier(.22,.72,.25,1)'})
+}else{
+paintReviewStatic(rb,q,rGlobal,rVis,reviewFogSide)
+}}`,
+    `${tag} persistent animated replay showAt`
   );
 
   // 15) Bilingual dictionary entries for v5
