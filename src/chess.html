@@ -1142,12 +1142,16 @@ let [a,b]=q.last,mover=map[a],victim=map[b],ease='cubic-bezier(.22,.72,.25,1)'
 if(victim)victim.animate([{opacity:1},{opacity:0}],{duration:160,fill:'forwards'})
 let finishPhase=()=>{if(tok===animTok&&!dead)paintStatic(st,idx)}
 if(mover){
+renderedIdx=-1
+mover.setAttribute('transform','translate('+X(b)+' '+Y(b)+')')
+mover.dataset.i=String(b)
 let mx=(X(a)+X(b))/2,my=(Y(a)+Y(b))/2-14
 let fl=mover.animate([{transform:'translate('+X(a)+'px,'+Y(a)+'px) scale(1)'},{transform:'translate('+mx+'px,'+my+'px) scale(1.08)',offset:.52},{transform:'translate('+X(b)+'px,'+Y(b)+'px) scale(1)'}],{duration:260,easing:ease})
 map[b]=mover;map[a]=null
 fl.onfinish=()=>{
 if(tok!==animTok||dead)return
 if(victim)victim.remove()
+gMarks.innerHTML='<circle cx="'+X(a)+'" cy="'+Y(a)+'" r="16" fill="none" stroke="#346359" stroke-width="4" opacity=".7"/>'+frame(b,'#f7aa61')
 if(isBomb)demoExplode(prev,q,map,tok,finishPhase)
 else if(isCollapse)demoFall(prev,q,map,tok,finishPhase)
 else demoPush(prev,q,map,tok,finishPhase)
@@ -3082,10 +3086,12 @@ rb.querySelectorAll('.rPieces [data-i]').forEach(el=>{map[+el.dataset.i]=el})
 let [a,b]=q.last,mover=map[a],victim=map[b],ease='cubic-bezier(.22,.72,.25,1)'
 if(victim)victim.animate([{opacity:1},{opacity:0}],{duration:140,fill:'forwards'})
 if(mover){
+mover.setAttribute('transform','translate('+X(b)+' '+Y(b)+')')
+mover.dataset.i=String(b)
 let mx=(X(a)+X(b))/2,my=(Y(a)+Y(b))/2-(rb.classList.contains('turned')?-12:12)
 let fl=mover.animate([{transform:'translate('+X(a)+'px,'+Y(a)+'px) scale(1)'},{transform:'translate('+mx+'px,'+my+'px) scale(1.08)',offset:.52},{transform:'translate('+X(b)+'px,'+Y(b)+'px) scale(1)'}],{duration:220,easing:ease})
 map[b]=mover;map[a]=null
-if(q.rook&&map[q.rook[0]]){let [ri,rj]=q.rook;map[ri].animate([{transform:'translate('+X(ri)+'px,'+Y(ri)+'px)'},{transform:'translate('+X(rj)+'px,'+Y(rj)+'px)'}],{duration:220,easing:ease});map[rj]=map[ri];map[ri]=null}
+if(q.rook&&map[q.rook[0]]){let [ri,rj]=q.rook;map[ri].setAttribute('transform','translate('+X(rj)+' '+Y(rj)+')');map[ri].dataset.i=String(rj);map[ri].animate([{transform:'translate('+X(ri)+'px,'+Y(ri)+'px)'},{transform:'translate('+X(rj)+'px,'+Y(rj)+'px)'}],{duration:220,easing:ease});map[rj]=map[ri];map[ri]=null}
 fl.onfinish=()=>{
 if(tok!==reviewAnimTok)return
 if(victim)victim.remove()
@@ -3207,6 +3213,8 @@ const dict=`大厅|Lobby
 玩法规则|Rules
 查看演示 ›|Demo ›
 跳过|Skip
+第 2 步|Step 2
+第 3 步|Step 3
 倒计时剩 2 步|2 moves to push
 倒计时剩 1 步|1 move to push
 先落子，再推板挤压|Move first, then wall pushes
