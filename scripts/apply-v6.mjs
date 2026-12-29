@@ -386,7 +386,7 @@ if(r.page==='lobby'){
 ${extraInit}chooseSetting('stylePick',${defStyle})
 $('pick').hidden=false;$('form').hidden=true
 if(!$('settings').open)$('settings').show()
-homeDemoCtl?.stop();homeDemoCtl=mountLiveDemo($('homeDemo'),1,{pfx:'hd-',hero:true})
+homeDemoCtl?.stop();homeDemoCtl=mountHeroArena($('homeDemo'),{pfx:'hd-'})
 document.activeElement?.blur()
 updateRouteTitle();return
 }

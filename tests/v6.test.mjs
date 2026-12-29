@@ -75,7 +75,8 @@ console.log('PASS: Invalid paths return styled 404 page with Lobby/Xiangqi/Chess
 for (const [name, html] of [['xiangqi', xqHtml], ['chess', chHtml]]) {
   assert.equal(html.includes('?game=cn'), false, `${name} removed legacy ?game=cn`);
   assert.ok(html.includes('class="lobbyHero"') && html.includes('class="lobbyAside"'), `${name} has two-column lobbyHero layout`);
-  assert.ok(html.includes('hero:true'), `${name} mounts homeDemo in hero mode`);
+  assert.ok(html.includes("mountHeroArena($('homeDemo'),{pfx:'hd-'})"), `${name} mounts live Master AI arena on home hero`);
+  assert.ok(html.includes('liveDot'), `${name} has liveDot indicator on hero arena`);
   assert.ok(html.includes('class="lobbyCard xq"') && html.includes('class="lobbyCard ch"'), `${name} has clean lobbyCard links`);
   assert.equal(html.includes('class="modeLinks"'), false, `${name} removed cluttered modeLinks pills`);
   assert.equal(html.includes('class="lobbyFoot"'), false, `${name} removed redundant lobbyFoot links`);

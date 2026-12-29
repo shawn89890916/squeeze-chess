@@ -328,6 +328,163 @@ document.addEventListener('visibilitychange',onVis)
 dots.forEach((d,k)=>d.onclick=()=>{paint(k,true);schedule()})
 paint(0,false);schedule()
 return {stop:()=>{dead=true;stop();cancelAnims();document.removeEventListener('visibilitychange',onVis)},setStep:i=>{paint(i,true);schedule()}}}
+let arenaWorkerURL=null
+function mountHeroArena(box,opts={}){
+if(!box)return {stop(){}}
+let pfx=opts.pfx||'hd-',dir=1,dead=false,animTok=0,timer=null,watchdog=null,worker=null
+let cur,frames,histKeys,lastBySide
+const openings=${isChess ? '[[52,36],[51,35],[62,45],[50,34]]' : '[[70,67],[64,67],[58,49],[88,69]]'}
+box.innerHTML='<div class="liveDemo hero"><svg class="demoBoard" viewBox="0 0 ${BW} ${BH}" aria-hidden="true"></svg><div class="demoCtrl" data-local><span class="liveDot" aria-hidden="true"></span><span class="demoCap"></span></div></div>'
+let svg=box.querySelector('svg'),cap=box.querySelector('.demoCap')
+let defs=$('board').querySelector('defs').outerHTML.replaceAll('id="','id="'+pfx).replaceAll('url(#','url(#'+pfx)
+svg.innerHTML=defs+'<rect width="${BW}" height="${BH}" fill="url(#'+pfx+'wood)"/><g class="dGrid" id="'+pfx+'grid">'+$('grid').innerHTML+'</g><g class="dRiver" id="'+pfx+'river"></g><g class="dWall"></g><g class="dTargets"></g><g class="dMarks"></g><g class="dPieces"></g><g class="dFog" pointer-events="none"></g><g class="dFx" pointer-events="none"></g>'
+let gRiver=svg.querySelector('.dRiver'),gWall=svg.querySelector('.dWall'),gTgt=svg.querySelector('.dTargets'),gMarks=svg.querySelector('.dMarks'),gPieces=svg.querySelector('.dPieces'),gFx=svg.querySelector('.dFx')
+function clearFx(){gFx.replaceChildren()}
+function stopTimers(){if(timer){clearTimeout(timer);timer=null}if(watchdog){clearTimeout(watchdog);watchdog=null}}
+function killWorker(){if(watchdog){clearTimeout(watchdog);watchdog=null}if(worker){try{worker.terminate()}catch{}worker=null}}
+function cancelAnims(){animTok++;try{svg.getAnimations({subtree:true}).forEach(a=>a.cancel())}catch{}}
+function resetState(flip=false){
+if(flip)dir=-dir
+cur=initial(5,dir,false,false,false,1,null,false,false)
+frames=[cur];histKeys=[posKey(cur)];lastBySide={1:null,[-1]:null}}
+function refreshCap(pushing=false){
+if(pushing){cap.textContent=bi('大师 AI 对弈 · 推板前移，挤出即出局','Master AI · Wall pushes · Pushed off = out');return}
+if(cur.end){
+let en=cur.end==='红方胜'?'Red wins':cur.end==='白方胜'?'White wins':cur.end==='黑方胜'?'Black wins':'Draw'
+cap.textContent=bi('大师 AI 对弈 · '+cur.end,'Master AI · '+en);return}
+if(cur.k===0){cap.textContent=bi('大师 AI 对弈 · 即将开局','Master AI · Live');return}
+let rem=cur.n-cur.k%cur.n
+cap.textContent=bi('大师 AI 对弈 · 第 '+cur.k+' 步 · '+(rem===1?'下步挤压':'剩 '+rem+' 步挤压'),'Master AI · Move '+cur.k+' · '+(rem===1?'Push next move':rem+' to push'))}
+function paintStatic(q){
+let n=q.n-q.k%q.n
+fitBoard(svg,q)
+gRiver.innerHTML=river(q)
+let wHtml=wallView(q,n)+badge17((q.d===1?q.l*100:(q.r+1)*100)-57*q.d,${BH},n,q)
+gWall.innerHTML=pfxHtml(wHtml.replaceAll('rotate(180)','rotate(0)'),pfx)
+gTgt.innerHTML=pfxHtml(sights(q),pfx)
+let marks=''
+if(q.last){
+let [a,b]=q.last
+marks+='<circle cx="'+X(a)+'" cy="'+Y(a)+'" r="16" fill="none" stroke="#346359" stroke-width="4" opacity=".7"/>'
+let dj=q.dest>=0?q.dest:b
+if(dj>=0)marks+=frame(dj,'#f7aa61')}
+if(!q.end&&danger(q,q.t)){let ki=q.b.indexOf(q.t===1?'K':'k');if(ki>=0)marks+=frame(ki,'#ff5820')}
+gMarks.innerHTML=marks
+gPieces.innerHTML=pfxHtml(q.b.map((p,u)=>p==='.'?'':piece(p,u,false)).join(''),pfx)
+clearFx();refreshCap(false)}
+function arenaPush(prev,q,map,tok,done){
+let d=prev.d,edge=d===1?prev.l:prev.r,length=prev.r-prev.l+1
+let backing=gWall.children[1].cloneNode()
+backing.setAttribute('x',d===1?-100:${BW});backing.setAttribute('width',100);gWall.prepend(backing)
+let chute=gWall.children[1],ram=document.createElementNS(svg.namespaceURI,'g')
+for(let el of Array.from(gWall.children))if(el!==backing&&el!==chute)ram.append(el)
+gWall.append(ram)
+const PUSH_DUR=620,PUSH_EASE='cubic-bezier(.32,.84,.28,1)'
+let anims=[ram.animate([{transform:'translateX(0px)'},{transform:'translateX('+(100*d)+'px)'}],{duration:PUSH_DUR,easing:PUSH_EASE,fill:'forwards'})]
+for(let i=0;i<${H};i++){
+let n=0;while(n<length&&map[i*${W}+edge+d*n])n++
+if(!n)continue
+for(let j=0;j<n;j++){
+let k=i*${W}+edge+d*j,node=map[k],lost=j===length-1,wDelay=j*14
+if(lost){
+let pos=(x,y,r,u)=>'translate('+(X(k)+d*x)+'px,'+(Y(k)+y)+'px) rotate('+d*r+'deg) scale('+u+',1)'
+anims.push(node.animate([
+{transform:pos(0,0,0,1),opacity:1,easing:PUSH_EASE},
+{transform:pos(52,0,0,1),offset:.5,opacity:1,easing:'ease-in'},
+{transform:pos(68,3,7,.88),offset:.68,opacity:1},
+{transform:pos(96,18,27,.18),opacity:.08}
+],{duration:PUSH_DUR+160,delay:wDelay,fill:'forwards'}))
+gFx.insertAdjacentHTML('beforeend','<circle class="fxDrop" cx="'+(X(k)+d*58)+'" cy="'+Y(k)+'" r="22" fill="none" stroke="#ff8642" stroke-width="4" opacity="0"/>')
+let ring=gFx.lastElementChild
+if(ring)ring.animate([{transform:'scale(.75)',opacity:0},{transform:'scale(1.1)',opacity:.78,offset:.25},{transform:'scale(1.95)',opacity:0}],{duration:400,delay:wDelay+290,easing:'ease-out',fill:'forwards'})
+}else{
+node.animate([{transform:'translate('+X(k)+'px,'+Y(k)+'px)'},{transform:'translate('+(X(k)+100*d)+'px,'+Y(k)+'px)'}],{duration:Math.max(360,PUSH_DUR-wDelay),delay:wDelay,easing:PUSH_EASE,fill:'forwards'})
+}}}
+let pending=anims.length
+const tick=()=>{if(--pending===0&&tok===animTok&&!dead)done()}
+for(let a of anims)a.onfinish=tick}
+function commitMove(prev,nxt){
+if(dead||document.hidden)return
+cur=nxt;frames.push(cur);histKeys.push(posKey(cur))
+if(cur.last)lastBySide[prev.t]=cur.last
+if(reduced.matches){paintStatic(cur);nextTurn();return}
+cancelAnims();let tok=animTok
+let isPush=cur.l!==prev.l||cur.r!==prev.r
+if(isPush&&cur.last){
+let map=Array(${W*H}).fill(null)
+gPieces.querySelectorAll('[data-i]').forEach(el=>{map[+el.dataset.i]=el})
+let [a,b]=cur.last,mover=map[a],victim=map[b],ease='cubic-bezier(.22,.72,.25,1)'
+if(victim)victim.animate([{opacity:1},{opacity:0}],{duration:160,fill:'forwards'})
+let finishPhase=()=>{if(tok!==animTok||dead)return;paintStatic(cur);nextTurn()}
+if(mover){
+mover.setAttribute('transform','translate('+X(b)+' '+Y(b)+')');mover.dataset.i=String(b)
+let mx=(X(a)+X(b))/2,my=(Y(a)+Y(b))/2-14
+let fl=mover.animate([{transform:'translate('+X(a)+'px,'+Y(a)+'px) scale(1)'},{transform:'translate('+mx+'px,'+my+'px) scale(1.08)',offset:.52},{transform:'translate('+X(b)+'px,'+Y(b)+'px) scale(1)'}],{duration:260,easing:ease})
+map[b]=mover;map[a]=null
+fl.onfinish=()=>{
+if(tok!==animTok||dead)return
+if(victim)victim.remove()
+gMarks.innerHTML='<circle cx="'+X(a)+'" cy="'+Y(a)+'" r="16" fill="none" stroke="#346359" stroke-width="4" opacity=".7"/>'+frame(b,'#f7aa61')
+refreshCap(true)
+arenaPush(prev,cur,map,tok,finishPhase)
+}}else finishPhase()
+return}
+paintStatic(cur)
+if(cur.last){
+let [a,b]=cur.last,destIdx=cur.dest>=0?cur.dest:b
+let mover=gPieces.querySelector('[data-i="'+destIdx+'"]')
+if(mover){
+let mx=(X(a)+X(b))/2,my=(Y(a)+Y(b))/2-14
+mover.animate([{transform:'translate('+X(a)+'px,'+Y(a)+'px) scale(1)'},{transform:'translate('+mx+'px,'+my+'px) scale(1.08)',offset:.52},{transform:'translate('+X(b)+'px,'+Y(b)+'px) scale(1)'}],{duration:280,easing:'cubic-bezier(.22,.72,.25,1)'})}
+if(prev.b[b]&&prev.b[b]!=='.'){
+gFx.insertAdjacentHTML('beforeend',pfxHtml('<g class="fxCap">'+piece(prev.b[b],b,false)+'</g>',pfx))
+gFx.lastElementChild?.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.55)'}],{duration:200,easing:'ease-out',fill:'forwards'})}}
+nextTurn()}
+function nextTurn(){
+stopTimers();killWorker()
+if(dead||document.hidden)return
+if(cur.end){
+timer=setTimeout(()=>{
+if(dead||document.hidden)return
+let tok=++animTok
+let fo=svg.animate([{opacity:1},{opacity:.14}],{duration:180,easing:'ease-out',fill:'forwards'})
+fo.onfinish=()=>{
+if(tok!==animTok||dead)return
+resetState(true);paintStatic(cur)
+svg.animate([{opacity:.14},{opacity:1}],{duration:220,easing:'ease-in',fill:'forwards'})
+nextTurn()}},2600)
+return}
+if(cur.k===0){
+timer=setTimeout(()=>{
+if(dead||document.hidden)return
+let pool=openings.filter(([a,b])=>play(cur,a,b))
+let mv=pool.length?pool[Math.floor(Math.random()*pool.length)]:null
+let nxt=mv?play(cur,mv[0],mv[1]):moves(cur,true)[0]
+if(nxt){finish(nxt);commitMove(cur,nxt)}},700)
+return}
+let prev=cur,startMs=performance.now(),fallback=null
+arenaWorkerURL??=URL.createObjectURL(new Blob([brain],{type:'text/javascript'}))
+let w=worker=new Worker(arenaWorkerURL)
+let doneMove=best=>{
+if(w!==worker||dead||document.hidden)return
+killWorker()
+let m=best?.last,nxt=m&&play(prev,m[0],m[1],'qrbn'[best.promote||0])
+nxt||=moves(prev,true)[0]
+if(!nxt){cur.end='和棋';refreshCap(false);nextTurn();return}
+finish(nxt);checkRepDraw(nxt,frames)
+if(!nxt.end&&nxt.k>=160){nxt.end='和棋';nxt.drawReason='fifty'}
+let wait=Math.max(120,950-(performance.now()-startMs))
+timer=setTimeout(()=>{if(!dead&&!document.hidden&&prev===cur)commitMove(prev,nxt)},wait)}
+w.onmessage=e=>{if(e.data?.partial)fallback=e.data.partial;else if(e.data?.best)doneMove(e.data.best)}
+w.onerror=()=>doneMove(fallback)
+watchdog=setTimeout(()=>doneMove(fallback),1450)
+w.postMessage({position:prev,level:2,history:histKeys,lastOwn:lastBySide[prev.t]})}
+function onVis(){if(dead)return;if(document.hidden){stopTimers();killWorker();cancelAnims()}else{paintStatic(cur);nextTurn()}}
+function onLang(){if(!dead)setTimeout(()=>refreshCap(false),0)}
+document.addEventListener('visibilitychange',onVis)
+$('lang')?.addEventListener('click',onLang)
+resetState(false);paintStatic(cur);nextTurn()
+return {stop:()=>{dead=true;stopTimers();killWorker();cancelAnims();document.removeEventListener('visibilitychange',onVis);$('lang')?.removeEventListener('click',onLang)}}}
 `.trim();
 }
 
@@ -348,6 +505,8 @@ dialog[open]{animation:dlgIn .18s cubic-bezier(.22,.72,.25,1)}
 .liveDemo.hero{max-width:none;gap:12px}
 .liveDemo.hero .demoBoard{max-width:100%;max-height:calc(100svh - 190px);border-radius:12px;box-shadow:0 0 0 1px #25282b,0 16px 38px -16px #0008}
 .liveDemo.hero .demoCap{font-size:15px;font-weight:550;color:var(--ink)}
+@keyframes livePulse{0%,100%{opacity:.4;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
+.liveDot{width:7px;height:7px;border-radius:50%;background:var(--red);flex:none;animation:livePulse 1.8s ease-in-out infinite}
 .demoBoard{display:block;width:100%;max-width:336px;max-height:290px;height:auto;border-radius:10px;background:#292d31;box-shadow:0 0 0 1px #25282b,0 10px 26px -12px #0006;font-family:var(--song);contain:layout style paint}
 .demoBoard .stone,.demoBoard .figure,.demoBoard use{filter:none!important}
 .dFx g,.dFx circle,.dFx rect,.rFx g,.rFx circle,.rFx rect{transform-box:fill-box;transform-origin:center}
@@ -488,7 +647,7 @@ riDemoCtl=mountLiveDemo($('riStage'),k,{pfx:'ri-',dir:st.d||1,fogCheck:st.fogChe
   js = replaceExact(
     js,
     "$('homeDemo').innerHTML=demo(1)",
-    "if(!$('pick').hidden&&!homeDemoCtl){homeDemoCtl=mountLiveDemo($('homeDemo'),1,{pfx:'hd-',hero:true})}",
+    "if(!$('pick').hidden&&!homeDemoCtl){homeDemoCtl=mountHeroArena($('homeDemo'),{pfx:'hd-'})}",
     `${tag} mount real homeDemo`
   );
 
