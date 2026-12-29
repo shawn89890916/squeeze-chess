@@ -1,0 +1,25 @@
+{
+  "name": "squeeze-xiangqi",
+  "main": "dist/main.mjs",
+  "compatibility_date": "2025-10-01",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "GAME",
+        "class_name": "Match"
+      }
+    ]
+  },
+  "routes": [
+    {
+      "pattern": "chess.navopath.com",
+      "custom_domain": true
+    }
+  ]
+}

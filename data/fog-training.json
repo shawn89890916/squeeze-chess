@@ -1,0 +1,155 @@
+{
+  "generatedAt": "2026-12-28T12:35:20.202Z",
+  "xiangqi": {
+    "weights": [
+      0.5407,
+      0.33,
+      1.0594,
+      0.3924,
+      0.2502,
+      0.0836,
+      0.6054,
+      2.7858
+    ],
+    "baseline": [
+      0.05,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2
+    ],
+    "validation": {
+      "wins": 36,
+      "draws": 2,
+      "losses": 10,
+      "scorePct": 77.1
+    },
+    "checkModes": {
+      "0": {
+        "games": 60,
+        "firstWins": 16,
+        "blackWins": 42,
+        "draws": 2,
+        "winGapPP": 43.33,
+        "decidedPct": 96.7,
+        "avgPlies": 30.6,
+        "plyStd": 20.6,
+        "suddenDeathPct": 5,
+        "earlyEndPct": 50,
+        "avgChecks": 1.82,
+        "openingDiversityPct": 100,
+        "compositeScore": 78.98
+      },
+      "1": {
+        "games": 60,
+        "firstWins": 16,
+        "blackWins": 39,
+        "draws": 5,
+        "winGapPP": 38.33,
+        "decidedPct": 91.7,
+        "avgPlies": 47,
+        "plyStd": 26.9,
+        "suddenDeathPct": 5,
+        "earlyEndPct": 15,
+        "avgChecks": 3.35,
+        "openingDiversityPct": 100,
+        "compositeScore": 81.38
+      },
+      "2": {
+        "games": 60,
+        "firstWins": 18,
+        "blackWins": 36,
+        "draws": 6,
+        "winGapPP": 30,
+        "decidedPct": 90,
+        "avgPlies": 51,
+        "plyStd": 27.7,
+        "suddenDeathPct": 0,
+        "earlyEndPct": 15,
+        "avgChecks": 3.77,
+        "openingDiversityPct": 100,
+        "compositeScore": 85.49
+      }
+    },
+    "recommendedDefault": 2
+  },
+  "chess": {
+    "weights": [
+      0.2639,
+      0.0799,
+      0.9715,
+      0.1067,
+      0.6283,
+      0.1433,
+      0.5467,
+      3.3799
+    ],
+    "baseline": [
+      0.05,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2
+    ],
+    "validation": {
+      "wins": 43,
+      "draws": 1,
+      "losses": 4,
+      "scorePct": 90.6
+    },
+    "checkModes": {
+      "0": {
+        "games": 60,
+        "firstWins": 25,
+        "blackWins": 35,
+        "draws": 0,
+        "winGapPP": 16.67,
+        "decidedPct": 100,
+        "avgPlies": 19.3,
+        "plyStd": 12.4,
+        "suddenDeathPct": 53.3,
+        "earlyEndPct": 78.3,
+        "avgChecks": 2.32,
+        "openingDiversityPct": 100,
+        "compositeScore": 77.11
+      },
+      "1": {
+        "games": 60,
+        "firstWins": 17,
+        "blackWins": 33,
+        "draws": 10,
+        "winGapPP": 26.67,
+        "decidedPct": 83.3,
+        "avgPlies": 48.5,
+        "plyStd": 34.2,
+        "suddenDeathPct": 25,
+        "earlyEndPct": 38.3,
+        "avgChecks": 6.02,
+        "openingDiversityPct": 100,
+        "compositeScore": 80.7
+      },
+      "2": {
+        "games": 60,
+        "firstWins": 24,
+        "blackWins": 29,
+        "draws": 7,
+        "winGapPP": 8.33,
+        "decidedPct": 88.3,
+        "avgPlies": 48.5,
+        "plyStd": 30,
+        "suddenDeathPct": 11.7,
+        "earlyEndPct": 20,
+        "avgChecks": 6.7,
+        "openingDiversityPct": 100,
+        "compositeScore": 91.39
+      }
+    },
+    "recommendedDefault": 2
+  }
+}

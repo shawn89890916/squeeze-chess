@@ -1,0 +1,619 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = process.cwd();
+
+function replaceExact(src, target, replacement, label) {
+  const count = src.split(target).length - 1;
+  if (count !== 1) {
+    throw new Error(`[${label}] Expected 1 match for target, found ${count}:\n${target.slice(0, 260)}`);
+  }
+  return src.replace(target, replacement);
+}
+
+function makeDemoEngineJs(isChess) {
+  const W = isChess ? 8 : 9;
+  const H = isChess ? 8 : 10;
+  const BW = isChess ? 800 : 900;
+  const BH = isChess ? 800 : 1000;
+
+  const scenariosBody = isChess
+    ? `
+function demoScenarios(kind,opts={}){
+let dir=opts.dir===-1?-1:1,fc=opts.fogCheck??1
+let run=(st,seq)=>{let cur=st,out=[cur];for(let [a,b] of seq){let nxt=play(cur,a,b);if(!nxt)break;cur=nxt;out.push(cur)}return out}
+if(kind===0){
+let f=run(initial(5,1,false,false,false,1,null,false,true),[[52,36],[13,21],[59,31],[14,22]])
+return [
+{s:f[2],label:bi('标准规则 · 无机关','Standard rules · No hazards'),hold:1500},
+{s:f[3],chk:4,label:bi('落子将军','Check the king'),hold:1700},
+{s:f[4],label:bi('必须解将','Must answer check'),hold:2100}
+]}
+if(kind===1){
+let f=run(initial(3,dir,false,false,false,1,null,false,false),[[52,36],[12,28],[51,35]])
+return [
+{s:f[1],label:bi('倒计时剩 2 步','2 moves to push'),hold:1300},
+{s:f[2],label:bi('倒计时剩 1 步','1 move to push'),hold:1500},
+{s:f[3],label:bi('先落子，再推板挤压','Move first, then wall pushes'),hold:2900}
+]}
+if(kind===2){
+let seq=dir===1?[[52,36],[12,28],[62,45]]:[[52,36],[12,28],[57,42]]
+let f=run(initial(3,dir,true,false,false,1,null,false,false),seq)
+return [
+{s:f[1],label:bi('边列倒计时剩 2 步','2 moves to collapse'),hold:1300},
+{s:f[2],label:bi('边列松动即将下陷','Edge file shakes & sinks next'),hold:1700},
+{s:f[3],label:bi('边列下陷 · 格上出局','File collapses · Pieces lost'),hold:2900}
+]}
+if(kind===3){
+let f=run(initial(3,1,false,true,false,7,null,false,false),[[52,36],[12,28],[62,45]])
+return [
+{s:f[1],label:bi('橙格为待轰炸区','Marked zone blasts soon'),hold:1300},
+{s:f[2],label:bi('倒计时剩 1 步','1 move to blast'),hold:1500},
+{s:f[3],label:bi('先落子，再清场轰炸','Move first, then blast clears'),hold:2600}
+]}
+if(fc===0){
+let f=run(initial(5,1,false,false,false,1,null,true,false,0),[[52,36],[12,28],[51,35],[28,35]])
+return [
+{s:f[0],viewSide:1,label:bi('仅见己方视野','See own vision only'),hold:1500},
+{s:f[1],viewSide:1,label:bi('推进开雾侦察','Advance to reveal fog'),hold:1700},
+{s:f[4],viewSide:1,label:bi('无将军提示 · 吃王即胜','No check alerts · Capture king'),hold:2600}
+]}
+let f=run(initial(5,1,false,false,false,1,null,true,false,fc),[[52,36],[12,28],[53,45],[3,39]])
+return [
+{s:f[0],viewSide:1,label:bi('仅见己方视野','See own vision only'),hold:1500},
+{s:f[1],viewSide:1,label:bi('推进开雾侦察','Advance to reveal fog'),hold:1700},
+{s:f[4],viewSide:1,label:fc===1?bi('杀气心跳 · 知险不知源','Heartbeat · Feel threat, not source'):fc===2?bi('将军标源 · 显示进攻子','Attacker · Reveals checking piece'):bi('将军显线 · 定位进攻方向','Attack line · Shows threat ray'),hold:2900}
+]}
+`.trim()
+    : `
+function demoScenarios(kind,opts={}){
+let dir=opts.dir===-1?-1:1,fc=opts.fogCheck??1
+let run=(st,seq)=>{let cur=st,out=[cur];for(let [a,b] of seq){let nxt=play(cur,a,b);if(!nxt)break;cur=nxt;out.push(cur)}return out}
+if(kind===0){
+let f=run(initial(5,1,false,false,false,1,null,false,true),[[70,67],[3,13],[67,31],[13,3]])
+return [
+{s:f[2],label:bi('传统规则 · 无机关','Classic rules · No hazards'),hold:1500},
+{s:f[3],chk:4,label:bi('照将进攻','Deliver check'),hold:1700},
+{s:f[4],label:bi('必须应将解围','Must resolve check'),hold:2100}
+]}
+if(kind===1){
+let f=run(initial(3,dir,false,false,false,1,null,false,false),[[70,67],[19,22],[58,49]])
+return [
+{s:f[1],label:bi('倒计时剩 2 步','2 moves to push'),hold:1300},
+{s:f[2],label:bi('倒计时剩 1 步','1 move to push'),hold:1500},
+{s:f[3],label:bi('先落子，再推板挤压','Move first, then wall pushes'),hold:2900}
+]}
+if(kind===2){
+let f=run(initial(3,dir,true,false,false,1,null,false,false),[[70,67],[19,22],[58,49]])
+return [
+{s:f[1],label:bi('边列倒计时剩 2 步','2 moves to collapse'),hold:1300},
+{s:f[2],label:bi('边列松动即将下陷','Edge file shakes & sinks next'),hold:1700},
+{s:f[3],label:bi('边列下陷 · 格上出局','File collapses · Pieces lost'),hold:2900}
+]}
+if(kind===3){
+let f=run(initial(3,1,false,true,false,7,null,false,false),[[70,67],[1,20],[88,69]])
+return [
+{s:f[1],label:bi('橙格为待轰炸区','Marked zone blasts soon'),hold:1300},
+{s:f[2],label:bi('倒计时剩 1 步','1 move to blast'),hold:1500},
+{s:f[3],label:bi('先落子，再清场轰炸','Move first, then blast clears'),hold:2600}
+]}
+if(fc===0){
+let f=run(initial(5,1,false,false,false,1,null,true,false,0),[[58,49],[19,22],[88,69],[22,49]])
+return [
+{s:f[0],viewSide:1,label:bi('仅见己方视野','See own vision only'),hold:1500},
+{s:f[1],viewSide:1,label:bi('推进开雾侦察','Advance to reveal fog'),hold:1700},
+{s:f[4],viewSide:1,label:bi('无将军提示 · 吃将即胜','No check alerts · Capture general'),hold:2600}
+]}
+let f=run(initial(5,1,false,false,false,1,null,true,false,fc),[[56,47],[19,22],[86,76],[22,58]])
+return [
+{s:f[0],viewSide:1,label:bi('仅见己方视野','See own vision only'),hold:1500},
+{s:f[1],viewSide:1,label:bi('推进开雾侦察','Advance to reveal fog'),hold:1700},
+{s:f[4],viewSide:1,label:fc===1?bi('杀气心跳 · 知险不知源','Heartbeat · Feel threat, not source'):fc===2?bi('将军标源 · 暗格被吃有标记','Attacker & blind hit alert'):bi('将军显线 · 暗格被吃有标记','Check ray & blind hit alert'),hold:2900}
+]}
+`.trim();
+
+  return `
+${scenariosBody}
+function pfxHtml(html,pfx){
+return html.replaceAll('url(#','url(#'+pfx).replaceAll('href="#model','href="#'+pfx+'model')}
+function mountLiveDemo(box,kind,opts={}){
+if(!box)return {stop(){}}
+let pfx=opts.pfx||'dm-',steps=demoScenarios(kind,opts),idx=0,timer=null,dead=false,animTok=0
+box.innerHTML='<div class="liveDemo'+(opts.compact?' compact':'')+'"><svg class="demoBoard" viewBox="0 0 ${BW} ${BH}" aria-hidden="true"></svg><div class="demoCtrl"><div class="demoDots">'+steps.map((_,i)=>'<button type="button" class="demoDot" aria-label="'+bi('第 '+(i+1)+' 步','Step '+(i+1))+'" aria-pressed="'+(i===0)+'"></button>').join('')+'</div><span class="demoCap"></span></div></div>'
+let svg=box.querySelector('svg'),cap=box.querySelector('.demoCap'),dots=Array.from(box.querySelectorAll('.demoDot'))
+let defs=$('board').querySelector('defs').outerHTML.replaceAll('id="','id="'+pfx).replaceAll('url(#','url(#'+pfx)
+svg.innerHTML=defs+'<rect width="${BW}" height="${BH}" fill="url(#'+pfx+'wood)"/><g class="dGrid" id="'+pfx+'grid">'+$('grid').innerHTML+'</g><g class="dRiver" id="'+pfx+'river"></g><g class="dWall"></g><g class="dTargets"></g><g class="dMarks"></g><g class="dPieces"></g><g class="dFog" pointer-events="none"></g><g class="dFx" pointer-events="none"></g>'
+let gRiver=svg.querySelector('.dRiver'),gWall=svg.querySelector('.dWall'),gTgt=svg.querySelector('.dTargets'),gMarks=svg.querySelector('.dMarks'),gPieces=svg.querySelector('.dPieces'),gFog=svg.querySelector('.dFog'),gFx=svg.querySelector('.dFx')
+function clearFx(){gFx.replaceChildren()}
+function cancelAnims(){animTok++;try{svg.getAnimations({subtree:true}).forEach(a=>a.cancel())}catch{}}
+function demoFloor(edge,q,fall=false,dOverride=null){
+let x=edge*100,h=${BH},layer=document.createElementNS(svg.namespaceURI,'g')
+layer.setAttribute('class','pit17')
+layer.setAttribute('transform','translate('+x+' 0)')
+let d=dOverride!=null?dOverride:((edge===q.l&&!fall)||(fall&&edge<q.l)?1:-1)
+layer.innerHTML=pfxHtml(well18(d===1?100:0,h,d),pfx)
+for(let y=0;y<${H};y++){
+let top=y*100
+layer.insertAdjacentHTML('beforeend','<g transform="translate(0 '+top+')"><g class="slab17"><rect width="100" height="100" fill="#191c20" y="7"/><rect width="100" height="100" fill="#454951" y="3"/><svg width="100" height="100" viewBox="'+x+' '+top+' 100 100" overflow="hidden"><rect width="${BW}" height="'+h+'" fill="url(#'+pfx+'wood)"/><use href="#'+pfx+'grid"/><use href="#'+pfx+'river"/></svg><rect x="1" y="1" width="98" height="98" fill="#ed7229" fill-opacity="'+(fall?0:.12)+'" stroke="'+(fall?'#16191d':'#ed833e')+'" stroke-width="2"/><path d="M2 97V2H98" stroke="#ffffff45" fill="none" stroke-width="2"/><rect class="shade18" width="100" height="100" fill="url(#'+pfx+'shade18)" opacity="0"/></g></g>')
+}
+gWall.append(layer)
+if(!fall)layer.classList.add('quake17')
+return layer}
+function paintStatic(st){
+let q=st.s,vis=q.fog?visible({...q,end:''},st.viewSide||1):null,n=q.n-q.k%q.n
+fitBoard(svg,q)
+gRiver.innerHTML=river(q)
+let wHtml=wallView(q,n)+(!q.c&&!q.bomb&&!q.fog&&!q.standard?badge17((q.d===1?q.l*100:(q.r+1)*100)-57*q.d,${BH},n,q):'')
+gWall.innerHTML=pfxHtml(wHtml.replaceAll('rotate(180)','rotate(0)'),pfx)
+if(q.c&&!q.bomb&&!q.fog&&!q.standard&&n===1&&!q.end&&q.l<q.r)demoFloor(q.d>0?q.l:q.r,q,false,q.d>0?1:-1)
+gTgt.innerHTML=pfxHtml(sights(q),pfx)
+let marks=''
+if(q.last){
+let [a,b]=q.last
+if(!vis||vis[a])marks+='<circle cx="'+X(a)+'" cy="'+Y(a)+'" r="16" fill="none" stroke="#346359" stroke-width="4" opacity=".7"/>'
+let dj=q.dest>=0?q.dest:b
+if(dj>=0&&(!vis||vis[dj]))marks+=frame(dj,'#f7aa61')
+}
+if(st.chk!=null)marks+=frame(st.chk,'#ff5820')
+gMarks.innerHTML=marks
+gPieces.innerHTML=pfxHtml(q.b.map((p,u)=>p==='.'||(vis&&!vis[u])?'':piece(p,u,false)).join(''),pfx)
+if(q.fog){
+let hk=hbKingSq({...q,end:''},st.viewSide||1)
+if(hk>=0)gPieces.querySelector('[data-i="'+hk+'"]')?.classList.add('hbKing')
+}
+gFog.innerHTML=pfxHtml(vis?fogView({...q,end:''},vis)+checkOverlay({...q,end:''},st.viewSide||1)+hitOverlay({...q,end:''},st.viewSide||1,vis):'',pfx)
+clearFx()
+return vis}
+let __demoChainCache=new Map()
+function demoPush(prev,q,map,tok,done){
+let d=prev.d,edge=d===1?prev.l:prev.r,length=prev.r-prev.l+1
+let backing=gWall.children[1].cloneNode()
+backing.setAttribute('x',d===1?-100:${BW});backing.setAttribute('width',100);gWall.prepend(backing)
+let chute=gWall.children[1],ram=document.createElementNS(svg.namespaceURI,'g')
+for(let el of Array.from(gWall.children))if(el!==backing&&el!==chute)ram.append(el)
+gWall.append(ram)
+let keys=[[0,0],[.09,.052],[.29,.304],[.34,.30],[.42,.352],[.65,.68],[.69,.675],[.9,.99],[.93,1.009],[1,1]]
+let opts={duration:760,fill:'forwards'}
+const curve=t=>{let i=1;while(i<keys.length-1&&keys[i][0]<t)i++;let [a,l]=keys[i-1],[b,r]=keys[i],u=(t-a)/(b-a);return l+(r-l)*u*u*(3-2*u)}
+let falling=[],releaseTime=1
+let wall=ram.animate(keys.map(([offset,x])=>({offset,transform:'translateX('+100*d*x+'px)',easing:'ease-in-out'})),opts)
+gRiver.animate([{opacity:1},{opacity:0}],opts)
+for(let i=0;i<${H};i++){
+let n=0;while(n<length&&map[i*${W}+edge+d*n])n++
+if(!n)continue
+let ch=__demoChainCache.get(n)
+if(!ch){ch=chain19(n,curve);__demoChainCache.set(n,ch)}
+let {path}=ch
+if(n===length){let rIdx=path.findIndex(row=>row[n-1]>=.51);releaseTime=rIdx>=0?rIdx/192:1}
+let sampled=path.filter((_,z)=>z%9===0||z===path.length-1)
+for(let j=0;j<n;j++){
+let k=i*${W}+edge+d*j,node=map[k],lost=j===length-1
+if(lost)falling.push([node,k])
+node.animate(sampled.map(line=>{let u=lost?Math.min(.52,line[j]):line[j];return {transform:'translate('+(X(k)+100*d*u)+'px,'+Y(k)+'px)'}}),opts)
+}}
+let pending=1+(falling.length?1:0)
+const tick=()=>{if(--pending===0&&tok===animTok&&!dead)done()}
+wall.onfinish=tick
+if(falling.length){
+let fDelay=Math.round(releaseTime*760),lastFall=null
+for(let [node,k] of falling){
+let pos=(x,y,r,u)=>'translate('+(X(k)+d*x)+'px,'+(Y(k)+y)+'px) rotate('+d*r+'deg) scale('+u+',1)'
+lastFall=node.animate([{transform:pos(53,0,0,1),opacity:1},{transform:pos(66,2,6,.9),offset:.37,opacity:1},{transform:pos(95,18,27,.18),opacity:.1}],{duration:420,delay:fDelay,easing:'ease-in',fill:'forwards'})
+}
+lastFall.onfinish=tick
+}}
+function demoFall(prev,q,map,tok,done){
+let edge=q.l!==prev.l?prev.l:prev.r,d=edge===prev.l?1:-1
+gWall.querySelector('.pit17')?.remove()
+let layer=demoFloor(edge,prev,true,d)
+let clamp=v=>Math.min(1,Math.max(0,v))
+layer.querySelectorAll('.slab17').forEach((tile,y)=>{
+let k=y*${W}+edge,delay=y*34,sign=y%2?1:-1
+let opts={duration:635,delay,fill:'forwards'},faces=[],men=[],shade=[]
+for(let j=0;j<=16;j++){
+let t=j/16,u=clamp((t-.11)/.89),z=u*u,depth=1/(1+2.8*z)
+let tilt=(.82+.1*sign)*u*u*3.25,spin=d*sign*(.06*u+.31*z)
+let dx=-d*13*z,dy=43*z,matrix=(a,b,c)=>'rotate('+a+'rad) scale('+b+','+c+')'
+let stress=Math.sin(t*42)*clamp(1-4*t)*2.2
+faces.push({transform:'translate('+(dx+stress)+'px,'+dy+'px) '+matrix(spin,depth,depth*Math.cos(tilt)),opacity:1-clamp((t-.78)/.22)})
+shade.push({opacity:clamp(u*1.18)})
+let v=clamp((t-.19)/.81),scale=1/(1+2.4*v*v)
+men.push({transform:'translate('+(X(k)+dx+sign*7*v)+'px,'+(Y(k)+dy-12*Math.sin(v*Math.PI))+'px) '+matrix(-sign*v*v*.95,scale,scale*Math.cos(1.32*v*v)),opacity:1-clamp((v-.52)/.46)})
+}
+tile.style.transformOrigin='50px 50px'
+tile.animate(faces,opts);tile.querySelector('.shade18').animate(shade,opts)
+if(map[k])map[k].animate(men,opts)
+for(let i=0;i<4;i++){
+let ox=d>0?96:4,oy=y*100+12+i*24
+layer.insertAdjacentHTML('beforeend','<path fill="'+(i%2?'#a29c91':'#55595d')+'" d="M-3 0L0-4L4 1L-1 4Z" opacity="0"/>')
+let a='translate('+ox+'px,'+oy+'px)'
+layer.lastChild.animate([{transform:a,opacity:0},{transform:a+' translate('+(-d*6)+'px,-6px)',opacity:.93,offset:.18},{transform:a+' translate('+(-d*(13+i*6))+'px,42px) rotate(190deg) scale(.2)',opacity:0}],{delay:delay+120+i*26,duration:300+i*28,easing:'ease-in'})
+}})
+let badge=gWall.querySelector('.badge18')
+if(badge)badge.animate([{opacity:1},{opacity:0}],{duration:160,delay:340,fill:'forwards'})
+layer.animate([{opacity:1},{opacity:1}],{duration:650+34*(${H}-1)}).onfinish=()=>{
+if(tok!==animTok||dead)return
+done()
+gWall.querySelector('.badge18')?.animate([{opacity:0,translate:(-d*30)+'px 0'},{opacity:1,translate:'0px 0'}],{duration:190,easing:'ease-out'})
+}}
+function demoExplode(prev,q,map,tok,done){
+for(let u of q.hit)if(map[u])map[u].animate([{transform:'translate('+X(u)+'px,'+Y(u)+'px) scale(1)',opacity:1},{transform:'translate('+X(u)+'px,'+Y(u)+'px) scale(.45)',opacity:0}],{duration:280,fill:'forwards'})
+let cores=prev.centers?.length?prev.centers:q.hit.filter(i=>map[i]).slice(0,12)
+let html=q.hit.map(i=>'<rect x="'+(X(i)-50)+'" y="'+(Y(i)-50)+'" width="101" height="101" fill="url(#'+pfx+'heat)"/>').join('')
+html+=cores.map(i=>'<g transform="translate('+X(i)+' '+Y(i)+')"><circle class="fxShock" r="37" fill="none" stroke="#ffedac" stroke-width="6"/>'+Array.from({length:10},(_,j)=>'<g transform="rotate('+(j*36+i)+')"><path class="fxSpark" d="M0 6v'+(13+(j*7)%20)+'" stroke="'+(j%2?'#ffca65':'#fff8db')+'" stroke-width="5" stroke-linecap="round"/></g>').join('')+'</g>').join('')
+gFx.innerHTML=html
+gFx.querySelectorAll('.fxShock').forEach(e=>e.animate([{transform:'scale(.6)',opacity:1},{transform:'scale(3.4)',opacity:0}],{duration:440,fill:'forwards'}))
+gFx.querySelectorAll('.fxSpark').forEach((e,j)=>e.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY('+(74+j%7*12)+'px)',opacity:0}],{duration:380+j%5*34,fill:'forwards',easing:'ease-out'}))
+gFx.animate([{opacity:.12},{opacity:1,offset:.11},{opacity:.55,offset:.45},{opacity:0}],{duration:540,fill:'none'}).onfinish=()=>{if(tok===animTok&&!dead)done()}}
+function paint(i,animate=false){
+cancelAnims()
+let tok=animTok
+let prevStep=animate?steps[idx]:null
+idx=i
+let st=steps[idx],q=st.s,prev=prevStep?.s
+cap.textContent=st.label
+dots.forEach((d,k)=>d.setAttribute('aria-pressed',String(k===idx)))
+let isPush=!q.c&&!q.bomb&&!q.fog&&!q.standard&&prev&&(q.l!==prev.l||q.r!==prev.r)
+let isCollapse=!!q.c&&prev&&(q.l!==prev.l||q.r!==prev.r)
+let isBomb=!!(q.hit&&q.hit.length)&&prev
+let mvOk=prev&&q.last&&prev.k+1===q.k
+if(animate&&!reduced.matches&&mvOk&&(isPush||isCollapse||isBomb)){
+paintStatic(prevStep)
+let map=Array(${W*H}).fill(null)
+gPieces.querySelectorAll('[data-i]').forEach(el=>{map[+el.dataset.i]=el})
+let [a,b]=q.last,mover=map[a],victim=map[b],ease='cubic-bezier(.22,.72,.25,1)'
+if(victim)victim.animate([{opacity:1},{opacity:0}],{duration:160,fill:'forwards'})
+let finishPhase=()=>{if(tok===animTok&&!dead)paintStatic(st)}
+if(mover){
+let mx=(X(a)+X(b))/2,my=(Y(a)+Y(b))/2-14
+let fl=mover.animate([{transform:'translate('+X(a)+'px,'+Y(a)+'px) scale(1)'},{transform:'translate('+mx+'px,'+my+'px) scale(1.08)',offset:.52},{transform:'translate('+X(b)+'px,'+Y(b)+'px) scale(1)'}],{duration:260,easing:ease})
+map[b]=mover;map[a]=null
+fl.onfinish=()=>{
+if(tok!==animTok||dead)return
+if(victim)victim.remove()
+if(isBomb)demoExplode(prev,q,map,tok,finishPhase)
+else if(isCollapse)demoFall(prev,q,map,tok,finishPhase)
+else demoPush(prev,q,map,tok,finishPhase)
+}}else finishPhase()
+return}
+let visPrev=prev&&prev.fog?visible({...prev,end:''},prevStep.viewSide||1):null
+let vis=paintStatic(st)
+if(!animate||!prev||reduced.matches)return
+let ease='cubic-bezier(.22,.72,.25,1)'
+if(mvOk){
+let [a,b]=q.last,destIdx=q.dest>=0?q.dest:b
+let mover=gPieces.querySelector('[data-i="'+destIdx+'"]')
+if(mover&&(!vis||vis[b])){
+let mx=(X(a)+X(b))/2,my=(Y(a)+Y(b))/2-16
+mover.animate([
+{transform:'translate('+X(a)+'px,'+Y(a)+'px) scale(1)'},
+{transform:'translate('+mx+'px,'+my+'px) scale(1.085)'},
+{transform:'translate('+X(b)+'px,'+Y(b)+'px) scale(1)'}
+],{duration:340,easing:ease})
+}
+if(prev.b[b]&&prev.b[b]!=='.'&&(!vis||vis[b])){
+gFx.insertAdjacentHTML('beforeend',pfxHtml('<g class="fxCap">'+piece(prev.b[b],b,false)+'</g>',pfx))
+let capEl=gFx.lastElementChild
+if(capEl)capEl.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.55)'}],{duration:220,easing:'ease-out',fill:'forwards'})
+}}
+if(q.fog&&vis&&visPrev){
+let rev=''
+for(let u=0;u<vis.length;u++)if(!visPrev[u]&&vis[u])rev+='<rect x="'+(X(u)-50)+'" y="'+(Y(u)-50)+'" width="100" height="100" fill="#0e141b" opacity=".82"/>'
+if(rev){
+gFx.insertAdjacentHTML('beforeend','<g class="fxFog">'+rev+'</g>')
+let fe=gFx.lastElementChild
+if(fe)fe.animate([{opacity:1},{opacity:0}],{duration:440,easing:'ease-out',fill:'forwards'})
+}
+gFog.querySelectorAll('line').forEach(ln=>{
+ln.style.strokeDasharray='500'
+ln.animate([{strokeDashoffset:'500',opacity:0},{strokeDashoffset:'0',opacity:.92}],{duration:440,easing:ease})
+})
+gFog.querySelectorAll('.chkRing').forEach(cr=>cr.animate([{transform:'scale(.5)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:360,easing:ease}))
+}}
+function schedule(){
+stop()
+if(dead||reduced.matches||document.hidden)return
+let delay=steps[idx].hold||2000
+timer=setTimeout(()=>{if(dead||document.hidden)return;paint((idx+1)%steps.length,true);schedule()},delay)
+}
+function stop(){if(timer){clearTimeout(timer);timer=null}}
+function onVis(){if(dead)return;if(document.hidden){stop();cancelAnims()}else{paint(idx,false);schedule()}}
+document.addEventListener('visibilitychange',onVis)
+dots.forEach((d,k)=>d.onclick=()=>{paint(k,true);schedule()})
+paint(0,false);schedule()
+return {stop:()=>{dead=true;stop();cancelAnims();document.removeEventListener('visibilitychange',onVis)},setStep:i=>{paint(i,true);schedule()}}}
+`.trim();
+}
+
+function patchHtmlV5(fileName, isChess) {
+  let doc = fs.readFileSync(path.join(root, 'src', fileName), 'utf8');
+  const tag = isChess ? 'chess' : 'xiangqi';
+  const sideName = isChess ? '国际象棋' : '中国象棋';
+  const sideEn = isChess ? 'Chess' : 'Xiangqi';
+
+  // 1) CSS for real-board live demo, clean #hint bar, tabbed #rules, #roomIntro, dialog motion
+  const v5Css = `
+@keyframes dlgIn{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+dialog[open]{animation:dlgIn .18s cubic-bezier(.22,.72,.25,1)}
+@keyframes warnBlink{0%,100%{opacity:.22}50%{opacity:.46}}
+.demoWarn{animation:warnBlink 1s ease-in-out infinite}
+.liveDemo{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;contain:layout style paint}
+.liveDemo.compact{max-width:300px;margin:0 auto}
+.demoBoard{display:block;width:100%;max-width:336px;max-height:290px;height:auto;border-radius:10px;background:#292d31;box-shadow:0 0 0 1px #25282b,0 10px 26px -12px #0006;font-family:var(--song);contain:layout style paint}
+.demoBoard .stone,.demoBoard .figure,.demoBoard use{filter:none!important}
+.dFx g,.dFx circle,.dFx rect{transform-box:fill-box;transform-origin:center}
+.demoCtrl{display:flex;align-items:center;justify-content:center;gap:10px;min-height:22px;width:100%;flex-wrap:wrap}
+.demoDots{display:inline-flex;align-items:center;gap:6px}
+.demoDot{width:8px;height:8px;min-width:8px;min-height:8px;padding:0;border-radius:99px;border:0;background:var(--line);cursor:pointer;transition:width .18s ease,background .18s ease}
+.demoDot[aria-pressed=true]{width:20px;background:var(--red)}
+.demoCap{font-size:13px;color:var(--muted);line-height:1.35}
+#hint{display:flex!important;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 6px;padding:0;background:none;border:0;font-size:13px;color:var(--muted);line-height:1.4}
+#hint .hintTxt{flex:1;min-width:0}
+#hintDemoBtn{flex:none;padding:4px 8px;min-height:28px;font-size:13px;font-weight:600;color:var(--red);border:0;background:transparent;border-radius:8px;white-space:nowrap}
+#hintDemoBtn:hover{background:#ef7a2116}
+#advanced{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+#blastMini{display:flex;align-items:center;gap:10px;margin:6px 0 2px;font-size:12px;color:var(--muted)}
+#blastMini .mini{width:46px;height:auto;flex:none}
+#rules,#roomIntro{width:min(440px,94vw);padding:20px 22px;max-height:92dvh;overflow:auto}
+#rules .dialogTop,#roomIntro .dialogTop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:0;border:0;position:static;background:transparent}
+#rules .dialogTop h2,#roomIntro .dialogTop h2{margin:0;font-size:20px;outline:none;white-space:nowrap;flex:1;text-align:left}
+#rules .dialogTop button{width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;padding:0!important;flex:none!important;display:inline-flex;align-items:center;justify-content:center;border-radius:99px;font-size:20px;line-height:1}
+#riSkip{width:auto!important;flex:none!important;white-space:nowrap;padding:5px 14px!important;min-height:32px!important;font-size:13px;color:var(--muted);border:1px solid var(--line);background:transparent;border-radius:99px}
+#rulesTabs{margin:0 0 14px;display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+#rulesTabs button{font-size:13px;padding:7px 2px;min-height:36px;white-space:nowrap;color:var(--ink);border-color:var(--line);background:transparent}
+#rulesTabs button[aria-pressed=true]{background:#303438;color:#fff;border-color:transparent;box-shadow:none}
+#rulesStage,#riStage{margin:0 auto 12px;display:flex;justify-content:center}
+#rulesCopy,#riDesc{margin:0 0 16px;font-size:14px;line-height:1.55;color:var(--muted);text-align:center}
+#riMeta{margin:-6px 0 12px;font-size:13px;font-weight:600;color:var(--ink);text-align:center}
+#riMeta:empty{display:none}
+#riGo,#rulesClose{width:100%;min-height:44px;font-weight:650}
+#pick #homeDemo{margin:0 auto 22px;max-width:300px}
+@media(prefers-color-scheme:dark){
+#rulesTabs button[aria-pressed=true]{background:#e5e3de;color:#181a1d;border-color:transparent}
+#hintDemoBtn{color:#ffaa78}
+#riSkip{color:#bfbeb8;border-color:#ffffff2b}
+}
+@media(max-width:420px){
+#rules,#roomIntro{padding:16px}
+.demoBoard{max-width:252px}
+#rulesTabs button{font-size:12px;padding:6px 1px}
+#hint{flex-wrap:wrap}
+}
+`.trim();
+  doc = replaceExact(doc, '</style><body', v5Css + '</style><body', `${tag} v5 css`);
+
+  // 2) Clean up #pick slogan paragraph
+  doc = replaceExact(
+    doc,
+    '<section id="homeDemo"></section><p>每隔几步，推板向前一格。挤出棋盘的棋子出局。</p>',
+    '<section id="homeDemo"></section>',
+    `${tag} clean pick slogan`
+  );
+
+  // 3) Remove redundant PRD heading "自定义规则机制" inside #advanced (if present) & add #blastMini
+  doc = doc.replace('<div class="customHead">自定义规则机制</div>', '');
+  doc = replaceExact(
+    doc,
+    '</div><p id="hint"></p>',
+    '<div id="blastMini" hidden></div></div><p id="hint"></p>',
+    `${tag} add blastMini`
+  );
+
+  // 4) Wire & rename menu button `玩法` -> `玩法规则` calling openRules()
+  doc = replaceExact(
+    doc,
+    'onclick="$(\'rules\').showModal();$(\'rules\').scrollTop=0">',
+    'type="button" id="rulesBtn">',
+    `${tag} wire rulesBtn attr`
+  );
+  doc = replaceExact(doc, '</svg>玩法</button>', '</svg>玩法规则</button>', `${tag} rename rulesBtn`);
+
+  // 5) Replace entire #rules dialog with clean tabbed real-board showcase + add #roomIntro dialog
+  const r1 = doc.indexOf('<dialog id="rules">');
+  const r2 = doc.indexOf('</dialog>', r1) + 9;
+  if (r1 < 0 || r2 < r1) throw new Error(`[${tag}] missing #rules dialog`);
+  const newRulesAndIntro = `<dialog id="rules"><div class="dialogTop"><h2 tabindex="-1" autofocus>玩法规则</h2><button type="button" aria-label="关闭窗口" onclick="$('rules').close()">×</button></div><div class="choices" id="rulesTabs" role="tablist" aria-label="玩法"><button type="button" aria-pressed="false">常规</button><button type="button" aria-pressed="true">挤压</button><button type="button" aria-pressed="false">坍塌</button><button type="button" aria-pressed="false">轰炸</button><button type="button" aria-pressed="false">迷雾</button></div><div id="rulesStage"></div><p id="rulesCopy"></p><button type="button" id="rulesClose" class="dark" onclick="$('rules').close()">知道了</button></dialog><dialog id="roomIntro"><div class="dialogTop"><h2 id="riTitle" tabindex="-1"></h2><button type="button" id="riSkip">跳过</button></div><p id="riMeta"></p><div id="riStage"></div><p id="riDesc"></p><button type="button" id="riGo" class="dark">开始对局</button></dialog>`;
+  doc = doc.slice(0, r1) + newRulesAndIntro + doc.slice(r2);
+
+  // 6) Split script
+  const sStart = doc.indexOf('<script>') + 8;
+  const sEnd = doc.lastIndexOf('</script>');
+  let js = doc.slice(sStart, sEnd);
+
+  // 7) Inject real-board demo engine + openRules() + openRoomIntro() right before `let fogWait=false`
+  const engineJs = makeDemoEngineJs(isChess);
+  const helpersJs = `
+${engineJs}
+let homeDemoCtl=null,rulesDemoCtl=null,riDemoCtl=null,rulesTab=1
+const MODE_NAMES_ZH=['常规','挤压','坍塌','轰炸','迷雾']
+const MODE_NAMES_EN=['Standard','Push','Collapse','Blast','Fog']
+function modeSummary(k){
+if(k===0)return western?bi('标准规则，须解将，支持易位、过路兵与逼和。','Standard chess. Resolve check; castling, en passant & stalemate.'):bi('传统规则，须应将、禁照面，无棋盘机关。','Classic Xiangqi. Resolve check, no facing generals.')
+if(k===1)return bi('倒计时归零，先落子，推板再前移一列；挤出棋盘即出局。','When the timer hits 0, move first, then the wall pushes one file.')
+if(k===2)return bi('倒计时归零，先落子，边列下陷；格上棋子全部出局。','When the timer hits 0, move first, then the edge file sinks.')
+if(k===3)return bi('倒计时归零，先落子，橙色区域清场；区内棋子出局。','When the timer hits 0, move first, then marked squares clear.')
+return western?bi('仅见己方视野，被将军时触发杀气心跳，吃王即胜。','Own vision only. Heartbeat warns of unseen check; capture the king.'):bi('仅见己方视野，被将军时触发杀气心跳，吃将即胜。','Own vision only. Heartbeat warns of unseen check; capture the general.')}
+function currentModeKind(st=s){return st?.standard?0:st?.fog?4:st?.bomb?3:st?.c?2:1}
+function selectRulesTab(k){
+rulesTab=k
+if($('rulesTabs'))Array.from($('rulesTabs').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===k)))
+if($('rulesCopy'))$('rulesCopy').textContent=modeSummary(k)
+rulesDemoCtl?.stop()
+let fcDemo=s?.fog?(s.fogCheck??1):(choice?.stylePick===5?choice.fogCheckPick:1)
+if($('rulesStage'))rulesDemoCtl=mountLiveDemo($('rulesStage'),k,{pfx:'rl-',dir:s?.d||1,fogCheck:fcDemo})
+}
+function openRules(k){
+let target=Number.isInteger(k)?k:currentModeKind(s)
+if(!$('rules').open)$('rules').showModal()
+$('rules').scrollTop=0
+selectRulesTab(target)
+}
+function openRoomIntro(st,sideT,clk){
+let k=currentModeKind(st)
+let title=enUI()?MODE_NAMES_EN[k]+' ${sideEn}':MODE_NAMES_ZH[k]+'${sideName}'
+$('riTitle').textContent=title
+let parts=[]
+if(!st.standard&&!st.fog){
+let dirTxt=st.shuffle?bi('随机侧','random side'):(st.d===1?bi('向右','right'):bi('向左','left'))
+parts.push(st.bomb?bi('每 '+st.n+' 步轰炸','Blast every '+st.n):bi('每 '+st.n+' 步'+dirTxt,'Every '+st.n+' · '+dirTxt))
+}
+if(clk&&clk.base){
+let mins=Math.round(clk.base/60000),inc=Math.round((clk.inc||0)/1000)
+parts.push(mins+bi('分','m')+(inc?' +'+inc+bi('秒','s'):''))
+}
+parts.push(sideT===0?bi('观战','Spectating'):bi('你执'+(sideT>0?(western?'白':'红'):'黑'),sideT>0?(western?'White':'Red'):'Black'))
+$('riMeta').textContent=parts.join(' · ')
+$('riDesc').textContent=modeSummary(k)
+riDemoCtl?.stop()
+if(!$('roomIntro').open)$('roomIntro').showModal()
+riDemoCtl=mountLiveDemo($('riStage'),k,{pfx:'ri-',dir:st.d||1,fogCheck:st.fogCheck??1})
+}
+`.trim();
+  js = replaceExact(
+    js,
+    'let fogWait=false,reviewFogSide=0',
+    helpersJs + '\nlet fogWait=false,reviewFogSide=0',
+    `${tag} inject v5 demo engine`
+  );
+
+  // 8) Wire #homeDemo to real-board live demo & clean up on close/submit
+  js = replaceExact(
+    js,
+    "$('homeDemo').innerHTML=demo(1)",
+    "if(!$('pick').hidden){homeDemoCtl?.stop();homeDemoCtl=mountLiveDemo($('homeDemo'),1,{pfx:'hd-',compact:true})}",
+    `${tag} mount real homeDemo`
+  );
+
+  // 9) Wire #rulesBtn, #rulesTabs, #rules close, #roomIntro buttons & close
+  js = replaceExact(
+    js,
+    "$('confirmGo').onclick=()=>{$('confirmNew').close();$('settings').showModal()}",
+    `$('confirmGo').onclick=()=>{$('confirmNew').close();$('settings').showModal()}
+if($('rulesBtn'))$('rulesBtn').onclick=()=>openRules()
+if($('rulesTabs'))Array.from($('rulesTabs').children).forEach((b,i)=>b.onclick=()=>selectRulesTab(i))
+if($('rules'))$('rules').addEventListener('close',()=>{rulesDemoCtl?.stop();rulesDemoCtl=null})
+function closeRoomIntro(){riDemoCtl?.stop();riDemoCtl=null;if($('roomIntro').open)$('roomIntro').close();B.focus({preventScroll:true})}
+if($('riSkip'))$('riSkip').onclick=closeRoomIntro
+if($('riGo'))$('riGo').onclick=closeRoomIntro
+if($('roomIntro'))$('roomIntro').addEventListener('close',()=>{riDemoCtl?.stop();riDemoCtl=null})`,
+    `${tag} wire rules and roomIntro`
+  );
+
+  // 10) Replace #hint fake 2-row SVG with clean 1-line summary + "查看演示 ›" button
+  const oldHintBlock = isChess
+    ? ` let desc=kind===0?['标准国际象棋规则。须解将，支持王车易位、吃过路兵、升变与逼和。','Standard chess rules. Resolve check; includes castling, en passant, promotion & stalemate.']:kind===4?['仅见己方视野，将军提示进攻线路，吃王即胜。','Own vision only. Check shows attack line; capture king to win.']:kind===2?['边列连同棋子一起下陷','The outer file sinks']:custom&&choice.directions===2?['随机选一侧挤压','Push from a random side']:custom&&choice.directions===1?['向左挤压一列','Push left one file']:['向右挤压一列','Push right one file']
+ $('hint').dataset.local=''
+ $('hint').textContent=kind===0||kind===4?bi(desc[0],desc[1]):bi((interval?'每 '+interval+' 步，':'')+desc[0],desc[1]+(interval?' every '+interval+' moves':''))
+ $('hint').insertAdjacentHTML('afterbegin',demo(kind));$('blastPanel').hidden=kind!==3`
+    : ` let desc=kind===0?['传统中国象棋规则。须应将、禁将帅照面，无缩圈或轰炸机关。','Classic Xiangqi rules. Resolve check, no facing generals, no board hazards.']:kind===4?['仅见己方视野，将军提示进攻线路，吃将即胜。','Own vision only. Check shows attack line; capture general to win.']:kind===2?['边列连同棋子一起下陷','The outer file sinks']:custom&&choice.directions===2?['随机选一侧挤压','Push from a random side']:custom&&choice.directions===1?['向左挤压一列','Push left one file']:['向右挤压一列','Push right one file']
+ $('hint').dataset.local=''
+ $('hint').textContent=kind===0||kind===4?bi(desc[0],desc[1]):bi((interval?'每 '+interval+' 步，':'')+desc[0],desc[1]+(interval?' every '+interval+' moves':''))
+ $('hint').insertAdjacentHTML('afterbegin',demo(kind));$('blastPanel').hidden=kind!==3`;
+
+  const newHintBlock = ` let desc=kind===0?[${isChess ? "'标准规则，须解将，无机关。','Standard rules. Resolve check.'" : "'传统规则，须应将，无机关。','Classic rules. Resolve check.'"}]:kind===4?[${isChess ? "'仅见己方视野，杀气心跳预警，吃王即胜。','Own vision. Heartbeat check alert.'" : "'仅见己方视野，杀气心跳预警，吃将即胜。','Own vision. Heartbeat check alert.'"}]:kind===3?['随机轰炸标记区，区内出局。','Clear marked blast zone.']:kind===2?['边列下陷，格上出局。','Outer file sinks.']:custom&&choice.directions===2?['随机一侧挤压一列。','Push from random side.']:custom&&choice.directions===1?['向左挤压一列。','Push left one file.']:['向右挤压一列。','Push right one file.']
+ let ht=kind===0||kind===4?bi(desc[0],desc[1]):bi((interval?'每 '+interval+' 步，':'')+desc[0],desc[1]+(interval?' every '+interval+' moves':''))
+ $('hint').dataset.local=''
+ $('hint').innerHTML='<span class="hintTxt">'+ht+'</span><button type="button" id="hintDemoBtn">'+bi('查看演示 ›','Demo ›')+'</button>'
+ $('hintDemoBtn').onclick=()=>openRules(kind)
+ $('blastPanel').hidden=kind!==3`;
+  js = replaceExact(js, oldHintBlock, newHintBlock, `${tag} clean #hint bar`);
+
+  // 11) Redirect preview() mini blast grid into #blastMini so #hint isn't clobbered
+  js = replaceExact(
+    js,
+    "$('hint').innerHTML=`<svg class=\"mini\" viewBox=\"0 0 ${W*10} ${H*10}\">${fill}</svg><span>${bi((choice.stylePick===5?'':'每 5 步，')+(z.lines?'随机轰炸整行或整列':'轰炸双方标记区'),(z.lines?'Blast rows or columns':'Blast both marked areas')+(choice.stylePick===5?'':' every 5 moves'))}</span>`",
+    "let bm=$('blastMini');if(bm){bm.hidden=false;bm.innerHTML=`<svg class=\"mini\" viewBox=\"0 0 ${W*10} ${H*10}\">${fill}</svg><span>${bi((choice.stylePick===5?'':'每 5 步，')+(z.lines?'随机轰炸整行或整列':'轰炸标记区'),(z.lines?'Blast rows/cols':'Blast marked zone')+(choice.stylePick===5?'':' every 5 moves'))}</span>`}",
+    `${tag} preview to blastMini`
+  );
+
+  // 12) Mark host room as already seen so host never gets #roomIntro; stop homeDemo on game start
+  js = replaceExact(
+    js,
+    "resetBook();if(id){clock=null;awaitingSeat=true;join();",
+    "homeDemoCtl?.stop();resetBook();if(id){try{sessionStorage.setItem('intro-'+id,'1')}catch{}clock=null;awaitingSeat=true;join();",
+    `${tag} host mark intro seen`
+  );
+
+  // 13) Trigger skippable #roomIntro automatically for friend joining a room
+  const sideKey = isChess ? 'wside-' : 'side-';
+  js = replaceExact(
+    js,
+    `let changed=disconnected||me!==out.t||ready!==out.ready;me=out.t;ready=out.ready;if(me===-1)localStorage.setItem('${sideKey}'+id,'black');disconnected=false`,
+    `let changed=disconnected||me!==out.t||ready!==out.ready;me=out.t;ready=out.ready;if(me===-1)localStorage.setItem('${sideKey}'+id,'black');disconnected=false
+if(id&&!out.s.end&&!document.querySelector('dialog[open]')){let ik='intro-'+id,seen=false;try{seen=!!sessionStorage.getItem(ik)}catch{};if(!seen){try{sessionStorage.setItem(ik,'1')}catch{};openRoomIntro(out.s,out.t,out.clock)}}`,
+    `${tag} friend roomIntro trigger`
+  );
+
+  // 14) Guard examples() since #rules now uses tabbed real-board showcase
+  js = replaceExact(
+    js,
+    "$('examples').innerHTML=names.map((t,i)=>'<h3>'+t+'</h3>'+demo(i)+'<p>'+desc[i]+'</p>').join('')",
+    "let el=$('examples');if(!el)return;el.innerHTML=names.map((t,i)=>'<h3>'+t+'</h3>'+demo(i)+'<p>'+desc[i]+'</p>').join('')",
+    `${tag} guard examples()`
+  );
+
+  // 15) Bilingual dictionary entries for v5
+  const v5Dict = [
+    '玩法规则|Rules',
+    '查看演示 ›|Demo ›',
+    '跳过|Skip',
+    '常规中国象棋|Standard Xiangqi',
+    '挤压中国象棋|Squeeze Xiangqi',
+    '坍塌中国象棋|Collapse Xiangqi',
+    '轰炸中国象棋|Blast Xiangqi',
+    '迷雾中国象棋|Fog Xiangqi',
+    '常规国际象棋|Standard Chess',
+    '挤压国际象棋|Squeeze Chess',
+    '坍塌国际象棋|Collapse Chess',
+    '轰炸国际象棋|Blast Chess',
+    '迷雾国际象棋|Fog Chess',
+  ].join('\n');
+  js = replaceExact(js, 'const dict=`', 'const dict=`' + v5Dict + '\n', `${tag} dict v5`);
+
+  // 16) Chess: remove 3D/realistic mode (立体) completely, keep only flat vector pieces (平面)
+  if (isChess) {
+    js = replaceExact(
+      js,
+      `function piece(p,i,selected){
+ let key=p.toLowerCase(),size={p:.79,k:1.03,q:1,n:.96,r:.91,b:.97}[key]
+ let flat=planar(p,i,selected).replace(/^<g[^>]*>/,'').slice(0,-4)
+ return \`<g data-i="\${i}" transform="translate(\${X(i)} \${Y(i)})"><g class="solidShape">\${metalPart(key+Number(side(p)>0),size,selected)}</g><g class="flatShape">\${flat}</g></g>\`
+}`,
+      `function piece(p,i,selected){
+ let flat=planar(p,i,selected).replace(/^<g[^>]*>/,'').slice(0,-4)
+ return \`<g data-i="\${i}" transform="translate(\${X(i)} \${Y(i)})">\${flat}</g>\`
+}`,
+      'chess flat-only piece()'
+    );
+    js = replaceExact(
+      js,
+      `function appearance(flat,save){
+ document.body.classList.toggle('flatView',flat)
+ Array.from($('styles').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===+flat)))
+ if(save){
+  try{localStorage.setItem('west.visual',flat?'flat':'solid')}catch{}
+  if(!reduced.matches&&!moving)$('pieces').animate([{opacity:.5},{opacity:1}],{duration:190})
+ }
+}
+Array.from($('styles').children).forEach((b,i)=>b.onclick=()=>appearance(!!i,true))
+try{appearance(localStorage.getItem('west.visual')!=='solid')}catch{appearance(true)}`,
+      `document.body.classList.add('flatView')`,
+      'chess force flatView'
+    );
+  }
+
+  doc = doc.slice(0, sStart) + js + doc.slice(sEnd);
+  if (isChess) {
+    doc = replaceExact(
+      doc,
+      '<div id="styles" role="group" aria-label="棋子样式"><button aria-pressed="false">立体</button><button aria-pressed="true">平面</button></div>',
+      '',
+      'chess remove #styles switcher'
+    );
+  }
+  fs.writeFileSync(path.join(root, 'src', fileName), doc, 'utf8');
+  console.log('Patched v5 src/' + fileName);
+}
+
+patchHtmlV5('xiangqi.html', false);
+patchHtmlV5('chess.html', true);
