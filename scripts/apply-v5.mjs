@@ -118,7 +118,7 @@ function pfxHtml(html,pfx){
 return html.replaceAll('url(#','url(#'+pfx).replaceAll('href="#model','href="#'+pfx+'model')}
 function mountLiveDemo(box,kind,opts={}){
 if(!box)return {stop(){}}
-let pfx=opts.pfx||'dm-',steps=demoScenarios(kind,opts),idx=0,timer=null,dead=false,animTok=0
+let pfx=opts.pfx||'dm-',steps=demoScenarios(kind,opts),idx=0,renderedIdx=-1,timer=null,dead=false,animTok=0
 box.innerHTML='<div class="liveDemo'+(opts.compact?' compact':'')+'"><svg class="demoBoard" viewBox="0 0 ${BW} ${BH}" aria-hidden="true"></svg><div class="demoCtrl"><div class="demoDots">'+steps.map((_,i)=>'<button type="button" class="demoDot" aria-label="'+bi('第 '+(i+1)+' 步','Step '+(i+1))+'" aria-pressed="'+(i===0)+'"></button>').join('')+'</div><span class="demoCap"></span></div></div>'
 let svg=box.querySelector('svg'),cap=box.querySelector('.demoCap'),dots=Array.from(box.querySelectorAll('.demoDot'))
 let defs=$('board').querySelector('defs').outerHTML.replaceAll('id="','id="'+pfx).replaceAll('url(#','url(#'+pfx)
@@ -139,7 +139,7 @@ layer.insertAdjacentHTML('beforeend','<g transform="translate(0 '+top+')"><g cla
 gWall.append(layer)
 if(!fall)layer.classList.add('quake17')
 return layer}
-function paintStatic(st){
+function paintStatic(st,stepIdx=-1){
 let q=st.s,vis=q.fog?visible({...q,end:''},st.viewSide||1):null,n=q.n-q.k%q.n
 fitBoard(svg,q)
 gRiver.innerHTML=river(q)
@@ -159,46 +159,39 @@ gMarks.innerHTML=marks
 gPieces.innerHTML=pfxHtml(q.b.map((p,u)=>p==='.'||(vis&&!vis[u])?'':piece(p,u,false)).join(''),pfx)
 gFog.innerHTML=pfxHtml(vis?fogView({...q,end:''},vis)+checkOverlay({...q,end:''},st.viewSide||1):'',pfx)
 clearFx()
+renderedIdx=stepIdx
 return vis}
-let __demoChainCache=new Map()
 function demoPush(prev,q,map,tok,done){
+renderedIdx=-1
 let d=prev.d,edge=d===1?prev.l:prev.r,length=prev.r-prev.l+1
 let backing=gWall.children[1].cloneNode()
 backing.setAttribute('x',d===1?-100:${BW});backing.setAttribute('width',100);gWall.prepend(backing)
 let chute=gWall.children[1],ram=document.createElementNS(svg.namespaceURI,'g')
 for(let el of Array.from(gWall.children))if(el!==backing&&el!==chute)ram.append(el)
 gWall.append(ram)
-let keys=[[0,0],[.09,.052],[.29,.304],[.34,.30],[.42,.352],[.65,.68],[.69,.675],[.9,.99],[.93,1.009],[1,1]]
-let opts={duration:760,fill:'forwards'}
-const curve=t=>{let i=1;while(i<keys.length-1&&keys[i][0]<t)i++;let [a,l]=keys[i-1],[b,r]=keys[i],u=(t-a)/(b-a);return l+(r-l)*u*u*(3-2*u)}
-let falling=[],releaseTime=1
-let wall=ram.animate(keys.map(([offset,x])=>({offset,transform:'translateX('+100*d*x+'px)',easing:'ease-in-out'})),opts)
-gRiver.animate([{opacity:1},{opacity:0}],opts)
+const PUSH_DUR=620,PUSH_EASE='cubic-bezier(.32,.84,.28,1)'
+let anims=[ram.animate([{transform:'translateX(0px)'},{transform:'translateX('+(100*d)+'px)'}],{duration:PUSH_DUR,easing:PUSH_EASE,fill:'forwards'})]
 for(let i=0;i<${H};i++){
 let n=0;while(n<length&&map[i*${W}+edge+d*n])n++
 if(!n)continue
-let ch=__demoChainCache.get(n)
-if(!ch){ch=chain19(n,curve);__demoChainCache.set(n,ch)}
-let {path}=ch
-if(n===length){let rIdx=path.findIndex(row=>row[n-1]>=.51);releaseTime=rIdx>=0?rIdx/192:1}
-let sampled=path.filter((_,z)=>z%9===0||z===path.length-1)
 for(let j=0;j<n;j++){
-let k=i*${W}+edge+d*j,node=map[k],lost=j===length-1
-if(lost)falling.push([node,k])
-node.animate(sampled.map(line=>{let u=lost?Math.min(.52,line[j]):line[j];return {transform:'translate('+(X(k)+100*d*u)+'px,'+Y(k)+'px)'}}),opts)
-}}
-let pending=1+(falling.length?1:0)
-const tick=()=>{if(--pending===0&&tok===animTok&&!dead)done()}
-wall.onfinish=tick
-if(falling.length){
-let fDelay=Math.round(releaseTime*760),lastFall=null
-for(let [node,k] of falling){
+let k=i*${W}+edge+d*j,node=map[k],lost=j===length-1,wDelay=j*14
+if(lost){
 let pos=(x,y,r,u)=>'translate('+(X(k)+d*x)+'px,'+(Y(k)+y)+'px) rotate('+d*r+'deg) scale('+u+',1)'
-lastFall=node.animate([{transform:pos(53,0,0,1),opacity:1},{transform:pos(66,2,6,.9),offset:.37,opacity:1},{transform:pos(95,18,27,.18),opacity:.1}],{duration:420,delay:fDelay,easing:'ease-in',fill:'forwards'})
-}
-lastFall.onfinish=tick
-}}
+anims.push(node.animate([
+{transform:pos(0,0,0,1),opacity:1,easing:PUSH_EASE},
+{transform:pos(52,0,0,1),offset:.5,opacity:1,easing:'ease-in'},
+{transform:pos(68,3,7,.88),offset:.68,opacity:1},
+{transform:pos(96,18,27,.18),opacity:.08}
+],{duration:PUSH_DUR+160,delay:wDelay,fill:'forwards'}))
+}else{
+node.animate([{transform:'translate('+X(k)+'px,'+Y(k)+'px)'},{transform:'translate('+(X(k)+100*d)+'px,'+Y(k)+'px)'}],{duration:Math.max(360,PUSH_DUR-wDelay),delay:wDelay,easing:PUSH_EASE,fill:'forwards'})
+}}}
+let pending=anims.length
+const tick=()=>{if(--pending===0&&tok===animTok&&!dead)done()}
+for(let a of anims)a.onfinish=tick}
 function demoFall(prev,q,map,tok,done){
+renderedIdx=-1
 let edge=q.l!==prev.l?prev.l:prev.r,d=edge===prev.l?1:-1
 gWall.querySelector('.pit17')?.remove()
 let layer=demoFloor(edge,prev,true,d)
@@ -233,6 +226,7 @@ done()
 gWall.querySelector('.badge18')?.animate([{opacity:0,translate:(-d*30)+'px 0'},{opacity:1,translate:'0px 0'}],{duration:190,easing:'ease-out'})
 }}
 function demoExplode(prev,q,map,tok,done){
+renderedIdx=-1
 for(let u of q.hit)if(map[u])map[u].animate([{transform:'translate('+X(u)+'px,'+Y(u)+'px) scale(1)',opacity:1},{transform:'translate('+X(u)+'px,'+Y(u)+'px) scale(.45)',opacity:0}],{duration:280,fill:'forwards'})
 let cores=prev.centers?.length?prev.centers:q.hit.filter(i=>map[i]).slice(0,12)
 let html=q.hit.map(i=>'<rect x="'+(X(i)-50)+'" y="'+(Y(i)-50)+'" width="101" height="101" fill="url(#'+pfx+'heat)"/>').join('')
@@ -244,7 +238,8 @@ gFx.animate([{opacity:.12},{opacity:1,offset:.11},{opacity:.55,offset:.45},{opac
 function paint(i,animate=false){
 cancelAnims()
 let tok=animTok
-let prevStep=animate?steps[idx]:null
+let prevIdx=idx
+let prevStep=animate?steps[prevIdx]:null
 idx=i
 let st=steps[idx],q=st.s,prev=prevStep?.s
 cap.textContent=st.label
@@ -253,13 +248,21 @@ let isPush=!q.c&&!q.bomb&&!q.fog&&!q.standard&&prev&&(q.l!==prev.l||q.r!==prev.r
 let isCollapse=!!q.c&&prev&&(q.l!==prev.l||q.r!==prev.r)
 let isBomb=!!(q.hit&&q.hit.length)&&prev
 let mvOk=prev&&q.last&&prev.k+1===q.k
+if(animate&&!reduced.matches&&prevStep&&!mvOk){
+let fadeOut=svg.animate([{opacity:1},{opacity:.14}],{duration:170,easing:'ease-out',fill:'forwards'})
+fadeOut.onfinish=()=>{
+if(tok!==animTok||dead)return
+paintStatic(st,idx)
+svg.animate([{opacity:.14},{opacity:1}],{duration:220,easing:'ease-in',fill:'forwards'})
+}
+return}
 if(animate&&!reduced.matches&&mvOk&&(isPush||isCollapse||isBomb)){
-paintStatic(prevStep)
+if(renderedIdx!==prevIdx)paintStatic(prevStep,prevIdx)
 let map=Array(${W*H}).fill(null)
 gPieces.querySelectorAll('[data-i]').forEach(el=>{map[+el.dataset.i]=el})
 let [a,b]=q.last,mover=map[a],victim=map[b],ease='cubic-bezier(.22,.72,.25,1)'
 if(victim)victim.animate([{opacity:1},{opacity:0}],{duration:160,fill:'forwards'})
-let finishPhase=()=>{if(tok===animTok&&!dead)paintStatic(st)}
+let finishPhase=()=>{if(tok===animTok&&!dead)paintStatic(st,idx)}
 if(mover){
 let mx=(X(a)+X(b))/2,my=(Y(a)+Y(b))/2-14
 let fl=mover.animate([{transform:'translate('+X(a)+'px,'+Y(a)+'px) scale(1)'},{transform:'translate('+mx+'px,'+my+'px) scale(1.08)',offset:.52},{transform:'translate('+X(b)+'px,'+Y(b)+'px) scale(1)'}],{duration:260,easing:ease})
@@ -273,7 +276,7 @@ else demoPush(prev,q,map,tok,finishPhase)
 }}else finishPhase()
 return}
 let visPrev=prev&&prev.fog?visible({...prev,end:''},prevStep.viewSide||1):null
-let vis=paintStatic(st)
+let vis=paintStatic(st,idx)
 if(!animate||!prev||reduced.matches)return
 let ease='cubic-bezier(.22,.72,.25,1)'
 if(mvOk){
@@ -476,7 +479,7 @@ riDemoCtl=mountLiveDemo($('riStage'),k,{pfx:'ri-',dir:st.d||1,fogCheck:st.fogChe
   js = replaceExact(
     js,
     "$('homeDemo').innerHTML=demo(1)",
-    "if(!$('pick').hidden){homeDemoCtl?.stop();homeDemoCtl=mountLiveDemo($('homeDemo'),1,{pfx:'hd-',compact:true})}",
+    "if(!$('pick').hidden&&!homeDemoCtl){homeDemoCtl=mountLiveDemo($('homeDemo'),1,{pfx:'hd-',compact:true})}",
     `${tag} mount real homeDemo`
   );
 
@@ -554,7 +557,7 @@ if(id&&!out.s.end&&!document.querySelector('dialog[open]')){let ik='intro-'+id,s
   const W_R = isChess ? 8 : 9;
   const H_R = isChess ? 8 : 10;
   const revHelpers = `
-let reviewAnimTok=0,reviewPrevPtr=-1,reviewPrevBook=null,reviewPrevFog=null,__revChains=new Map()
+let reviewAnimTok=0,reviewPrevPtr=-1,reviewPrevBook=null,reviewPrevFog=null
 function ensureReviewLayers(svg){
 if(svg.querySelector('.rPieces'))return svg
 let defs=$('board').querySelector('defs').outerHTML.replaceAll('id="','id="re-').replaceAll('url(#','url(#re-')
@@ -592,41 +595,34 @@ let rFog=rVis?fogView(q,rVis)+checkOverlay({...q,end:''},rSide):(rGlobal?checkOv
 gFog.innerHTML=pfxHtml(rFog,'re-')
 gFx.replaceChildren()}
 function revPush(svg,prev,q,map,tok,done){
-let gWall=svg.querySelector('.rWall'),gRiver=svg.querySelector('.rRiver')
+let gWall=svg.querySelector('.rWall')
 let d=prev.d,edge=d===1?prev.l:prev.r,length=prev.r-prev.l+1
 let backing=gWall.children[1].cloneNode()
 backing.setAttribute('x',d===1?-100:${BW_R});backing.setAttribute('width',100);gWall.prepend(backing)
 let chute=gWall.children[1],ram=document.createElementNS(svg.namespaceURI,'g')
 for(let el of Array.from(gWall.children))if(el!==backing&&el!==chute)ram.append(el)
 gWall.append(ram)
-let keys=[[0,0],[.09,.052],[.29,.304],[.34,.30],[.42,.352],[.65,.68],[.69,.675],[.9,.99],[.93,1.009],[1,1]]
-let opts={duration:640,fill:'forwards'}
-const curve=t=>{let i=1;while(i<keys.length-1&&keys[i][0]<t)i++;let [a,l]=keys[i-1],[b,r]=keys[i],u=(t-a)/(b-a);return l+(r-l)*u*u*(3-2*u)}
-let falling=[],releaseTime=1
-let wall=ram.animate(keys.map(([offset,x])=>({offset,transform:'translateX('+100*d*x+'px)',easing:'ease-in-out'})),opts)
-gRiver.animate([{opacity:1},{opacity:0}],opts)
+const PUSH_DUR=620,PUSH_EASE='cubic-bezier(.32,.84,.28,1)'
+let anims=[ram.animate([{transform:'translateX(0px)'},{transform:'translateX('+(100*d)+'px)'}],{duration:PUSH_DUR,easing:PUSH_EASE,fill:'forwards'})]
 for(let i=0;i<${H_R};i++){
 let n=0;while(n<length&&map[i*${W_R}+edge+d*n])n++
 if(!n)continue
-let ch=__revChains.get(n);if(!ch){ch=chain19(n,curve);__revChains.set(n,ch)}
-let {path}=ch
-if(n===length){let rIdx=path.findIndex(row=>row[n-1]>=.51);releaseTime=rIdx>=0?rIdx/192:1}
-let sampled=path.filter((_,z)=>z%9===0||z===path.length-1)
 for(let j=0;j<n;j++){
-let k=i*${W_R}+edge+d*j,node=map[k],lost=j===length-1
-if(lost)falling.push([node,k])
-node.animate(sampled.map(line=>{let u=lost?Math.min(.52,line[j]):line[j];return {transform:'translate('+(X(k)+100*d*u)+'px,'+Y(k)+'px)'}}),opts)
-}}
-let pending=1+(falling.length?1:0)
-const tick=()=>{if(--pending===0&&tok===reviewAnimTok)done()}
-wall.onfinish=tick
-if(falling.length){
-let fDelay=Math.round(releaseTime*640),lastFall=null
-for(let [node,k] of falling){
+let k=i*${W_R}+edge+d*j,node=map[k],lost=j===length-1,wDelay=j*14
+if(lost){
 let pos=(x,y,r,u)=>'translate('+(X(k)+d*x)+'px,'+(Y(k)+y)+'px) rotate('+d*r+'deg) scale('+u+',1)'
-lastFall=node.animate([{transform:pos(53,0,0,1),opacity:1},{transform:pos(66,2,6,.9),offset:.37,opacity:1},{transform:pos(95,18,27,.18),opacity:.1}],{duration:360,delay:fDelay,easing:'ease-in',fill:'forwards'})
-}
-lastFall.onfinish=tick}}
+anims.push(node.animate([
+{transform:pos(0,0,0,1),opacity:1,easing:PUSH_EASE},
+{transform:pos(52,0,0,1),offset:.5,opacity:1,easing:'ease-in'},
+{transform:pos(68,3,7,.88),offset:.68,opacity:1},
+{transform:pos(96,18,27,.18),opacity:.08}
+],{duration:PUSH_DUR+160,delay:wDelay,fill:'forwards'}))
+}else{
+node.animate([{transform:'translate('+X(k)+'px,'+Y(k)+'px)'},{transform:'translate('+(X(k)+100*d)+'px,'+Y(k)+'px)'}],{duration:Math.max(360,PUSH_DUR-wDelay),delay:wDelay,easing:PUSH_EASE,fill:'forwards'})
+}}}
+let pending=anims.length
+const tick=()=>{if(--pending===0&&tok===reviewAnimTok)done()}
+for(let a of anims)a.onfinish=tick}
 function revFall(svg,prev,q,map,tok,done){
 let gWall=svg.querySelector('.rWall')
 let edge=q.l!==prev.l?prev.l:prev.r,d=edge===prev.l?1:-1
@@ -740,6 +736,25 @@ paintReviewStatic(rb,q,rGlobal,rVis,reviewFogSide)
     '玩法规则|Rules',
     '查看演示 ›|Demo ›',
     '跳过|Skip',
+    '倒计时剩 2 步|2 moves to push',
+    '倒计时剩 1 步|1 move to push',
+    '先落子，再推板挤压|Move first, then wall pushes',
+    '边列倒计时剩 2 步|2 moves to collapse',
+    '边列松动即将下陷|Edge file shakes & sinks next',
+    '边列下陷 · 格上出局|File collapses · Pieces lost',
+    '橙格为待轰炸区|Marked zone blasts soon',
+    '先落子，再清场轰炸|Move first, then blast clears',
+    '标准规则 · 无机关|Standard rules · No hazards',
+    '传统规则 · 无机关|Classic rules · No hazards',
+    '落子将军|Check the king',
+    '必须解将|Must answer check',
+    '照将进攻|Deliver check',
+    '必须应将解围|Must resolve check',
+    '仅见己方视野|See own vision only',
+    '推进开雾侦察|Advance to reveal fog',
+    '无将军提示 · 吃王即胜|No check alerts · Capture king',
+    '无将军提示 · 吃将即胜|No check alerts · Capture general',
+    '被攻击预警 · 隐去攻击源|Under attack · Source hidden',
     '常规中国象棋|Standard Xiangqi',
     '挤压中国象棋|Squeeze Xiangqi',
     '坍塌中国象棋|Collapse Xiangqi',

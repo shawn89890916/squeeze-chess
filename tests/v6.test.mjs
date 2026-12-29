@@ -74,18 +74,22 @@ console.log('PASS: Invalid paths return styled 404 page with Lobby/Xiangqi/Chess
 // 4. Clean removal of legacy /?game=cn links & presence of new lobby/breadcrumb/perf fixes
 for (const [name, html] of [['xiangqi', xqHtml], ['chess', chHtml]]) {
   assert.equal(html.includes('?game=cn'), false, `${name} removed legacy ?game=cn`);
-  assert.ok(html.includes('class="lobbyGrid"'), `${name} has lobbyGrid`);
+  assert.ok(html.includes('class="lobbyCard xq"') && html.includes('class="lobbyCard ch"'), `${name} has clean lobbyCard links`);
+  assert.equal(html.includes('class="modeLinks"'), false, `${name} removed cluttered modeLinks pills`);
+  assert.equal(html.includes('class="lobbyFoot"'), false, `${name} removed redundant lobbyFoot links`);
+  assert.ok(html.includes('body:has(#pick:not([hidden])) #homeGamesBtn{display:none}'), `${name} hides redundant homeGamesBtn on lobby`);
   assert.ok(html.includes('id="crumbMode"'), `${name} has breadcrumb #crumbMode`);
   assert.ok(html.includes('id="swapGameLink"'), `${name} has #swapGameLink`);
   assert.ok(html.includes('function parseClientRoute('), `${name} has client router`);
   assert.ok(html.includes("window.addEventListener('popstate'"), `${name} handles popstate`);
   // 60fps demo fixes
   assert.ok(html.includes('.demoBoard .stone,.demoBoard .figure,.demoBoard use{filter:none!important}'), `${name} strips drop-shadow filters inside demoBoard`);
-  assert.ok(html.includes('__demoChainCache'), `${name} caches chain19 physics`);
+  assert.ok(html.includes('renderedIdx!==prevIdx'), `${name} avoids redundant demo DOM rebuild`);
   const dpStart = html.indexOf('function demoPush(');
   const dpSlice = html.slice(dpStart, html.indexOf('function demoFall(', dpStart));
   assert.equal(dpSlice.includes('requestAnimationFrame(release)'), false, `${name} removed rAF polling loop in demoPush`);
+  assert.equal(dpSlice.includes('gRiver.animate'), false, `${name} removed gRiver opacity flash in demoPush`);
   assert.ok(html.includes("document.addEventListener('visibilitychange',onVis)"), `${name} auto-pauses demo when tab hidden`);
-  assert.ok(html.includes("if(!$('pick').hidden){homeDemoCtl?.stop();"), `${name} lazily mounts homeDemo only when lobby visible`);
+  assert.ok(html.includes("if(!$('pick').hidden&&!homeDemoCtl)"), `${name} mounts homeDemo once without double-mount flicker`);
 }
 console.log('PASS: Lobby, breadcrumb, zero legacy ?game=cn, and 60fps demo optimizations verified');

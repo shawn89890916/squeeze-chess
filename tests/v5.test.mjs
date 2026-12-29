@@ -86,7 +86,9 @@ for (const [name, html, N, minPieces] of [['xiangqi', xqHtml, 90, 28], ['chess',
     }
   }
   assert.ok(html.includes('fitBoard(svg,q)'), `${name} demo uses real fitBoard`);
-  assert.ok(html.includes('chain19(n,curve)'), `${name} demo uses real chain19 push physics`);
+  assert.ok(html.includes("cubic-bezier(.32,.84,.28,1)"), `${name} demo uses smooth monotonic push curve`);
+  assert.ok(html.includes('renderedIdx!==prevIdx'), `${name} demo skips redundant DOM rebuild before push`);
+  assert.ok(html.includes('opacity:.14'), `${name} demo crossfades loop reset`);
   assert.ok(html.includes('function demoFloor(') && html.includes('slab17'), `${name} demo uses real slab17 collapse animation`);
   assert.ok(html.includes('function ensureReviewLayers(') && html.includes('function revPush(') && html.includes('function revFall(') && html.includes('function revExplode('), `${name} has real persistent-layer animated replay board`);
 }

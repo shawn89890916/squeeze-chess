@@ -142,18 +142,14 @@ function patchHtmlV6(fileName, isChess) {
 
   // CSS for lobby quick-jump pills, clean breadcrumb bar, and smooth spacing
   const v6Css = `
-#pick .lobbyGrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-#pick .lobbyCol{display:flex;flex-direction:column;gap:9px;min-width:0}
-#pick .lobbyCol>a{display:grid;justify-items:center;padding:22px 8px;gap:10px;color:var(--ink);font-size:18px;font-weight:700;background:var(--raised);border:1px solid var(--line);border-radius:16px;text-decoration:none;transition:background .16s ease,border-color .16s ease,transform .16s ease}
-#pick .lobbyCol>a:hover,#pick .lobbyCol>a:focus-visible{background:#ffe2cb;color:#80350d;border-color:#df712e;transform:translateY(-2px)}
-#pick .lobbyCol>a b{font:64px/74px serif;display:block}
-#pick .lobbyCol.xq>a b{border:4px double;border-radius:50%;color:var(--red);font:bold 40px/66px serif;width:74px;height:74px;text-align:center}
-#pick .modeLinks{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
-#pick .modeLinks a{flex:none;padding:4px 9px;font-size:12px;font-weight:500;color:var(--muted);border:1px solid var(--line);border-radius:99px;background:transparent;text-decoration:none;transition:color .14s,border-color .14s,background .14s}
-#pick .modeLinks a:hover,#pick .modeLinks a:focus-visible{color:var(--ink);border-color:var(--red);background:#ef7a2114}
-#pick .lobbyFoot{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:13px}
-#pick .lobbyFoot a{flex:none;padding:2px 4px;border:0;border-radius:4px;font-size:13px;font-weight:500;color:var(--muted);text-decoration:none;background:none;display:inline}
-#pick .lobbyFoot a:hover{color:var(--ink);text-decoration:underline;background:none;transform:none}
+body:has(#pick:not([hidden])) #homeGamesBtn{display:none}
+#pick #homeDemo{margin:0 auto 22px;max-width:292px}
+#pick #pickTitle{font-size:24px;margin:0 0 18px}
+#pick .lobbyGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:460px;margin:0 auto}
+#pick .lobbyCard{display:grid;justify-items:center;padding:28px 12px;gap:12px;color:var(--ink);font-size:18px;font-weight:700;background:var(--raised);border:1px solid var(--line);border-radius:16px;text-decoration:none;transition:background .16s ease,border-color .16s ease,transform .16s ease}
+#pick .lobbyCard:hover,#pick .lobbyCard:focus-visible{background:#ffe2cb;color:#80350d;border-color:#df712e;transform:translateY(-2px)}
+#pick .lobbyCard b{font:64px/74px serif;display:block}
+#pick .lobbyCard.xq b{border:4px double;border-radius:50%;color:var(--red);font:bold 40px/66px serif;width:74px;height:74px;text-align:center}
 .switchBar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:0 0 10px;border-bottom:1px solid var(--line);font-size:13px;flex-wrap:wrap}
 .crumb{display:inline-flex;align-items:center;gap:6px;color:var(--muted);min-width:0}
 .crumb a{color:var(--muted);text-decoration:none;white-space:nowrap}
@@ -163,20 +159,20 @@ function patchHtmlV6(fileName, isChess) {
 .swapGame{color:var(--red);text-decoration:none;font-weight:600;white-space:nowrap;font-size:13px}
 .swapGame:hover{text-decoration:underline}
 @media(prefers-color-scheme:dark){
-#pick .lobbyCol>a:hover,#pick .lobbyCol>a:focus-visible{background:#492f23;color:#ffcfab;border-color:#ed9968}
+#pick .lobbyCard:hover,#pick .lobbyCard:focus-visible{background:#492f23;color:#ffcfab;border-color:#ed9968}
 .swapGame{color:#ffaa78}
 }
 @media(max-width:420px){
-#pick .lobbyGrid{gap:10px}
-#pick .lobbyCol>a{padding:18px 6px;font-size:16px}
-#pick .lobbyCol>a b{font-size:52px;line-height:62px}
-#pick .lobbyCol.xq>a b{width:62px;height:62px;font-size:34px;line-height:54px}
+#pick .lobbyGrid{gap:12px}
+#pick .lobbyCard{padding:22px 8px;font-size:16px}
+#pick .lobbyCard b{font-size:52px;line-height:62px}
+#pick .lobbyCard.xq b{width:62px;height:62px;font-size:34px;line-height:54px}
 }
 `.trim();
   doc = replaceExact(doc, '</style><body', v6Css + '</style><body', `${tag} v6 css`);
 
   // Enhanced Lobby HTML (#pick)
-  const newPickHtml = `<div id="pick" hidden><section id="homeDemo"></section><h2 id="pickTitle">选择棋种</h2><div class="lobbyGrid"><div class="lobbyCol xq"><a href="/xiangqi"><b>帥</b>中国象棋</a><div class="modeLinks"><a href="/xiangqi/standard">常规</a><a href="/xiangqi/squeeze">挤压</a><a href="/xiangqi/collapse">坍塌</a><a href="/xiangqi/bomb">轰炸</a><a href="/xiangqi/fog">迷雾</a></div></div><div class="lobbyCol ch"><a href="/chess"><b>♞</b>国际象棋</a><div class="modeLinks"><a href="/chess/standard">常规</a><a href="/chess/squeeze">挤压</a><a href="/chess/collapse">坍塌</a><a href="/chess/bomb">轰炸</a><a href="/chess/fog">迷雾</a></div></div></div><div class="lobbyFoot"><a href="/xiangqi/rules">象棋规则</a><a href="/chess/rules">国象规则</a><a href="/xiangqi/history">象棋棋谱</a><a href="/chess/history">国象棋谱</a></div></div>`;
+  const newPickHtml = `<div id="pick" hidden><section id="homeDemo"></section><h2 id="pickTitle">选择棋种</h2><div class="lobbyGrid"><a class="lobbyCard xq" href="/xiangqi"><b>帥</b>中国象棋</a><a class="lobbyCard ch" href="/chess"><b>♞</b>国际象棋</a></div></div>`;
   doc = replaceExact(
     doc,
     '<div id="pick" hidden><section id="homeDemo"></section><h2 id="pickTitle">选择棋种</h2><div><a href="/?game=cn"><b>帥</b>中国象棋</a><a href="/chess"><b>♞</b>国际象棋</a></div></div>',
