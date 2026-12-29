@@ -32,9 +32,9 @@ return [
 if(kind===1){
 let f=run(initial(3,dir,false,false,false,1,null,false,false),[[52,36],[12,28],[51,35]])
 return [
-{s:f[1],label:bi('倒计时剩 2 步','2 moves to push'),hold:1300},
-{s:f[2],label:bi('倒计时剩 1 步','1 move to push'),hold:1500},
-{s:f[3],label:bi('先落子，再推板挤压','Move first, then wall pushes'),hold:2900}
+{s:f[1],label:bi('剩 2 步挤压','2 moves to push'),hold:1400},
+{s:f[2],label:bi('下步挤压','Push next move'),hold:1600},
+{s:f[3],label:bi('推板前移，挤出即出局','Wall pushes · Pushed off = out'),hold:3100}
 ]}
 if(kind===2){
 let seq=dir===1?[[52,36],[12,28],[62,45]]:[[52,36],[12,28],[57,42]]
@@ -79,9 +79,9 @@ return [
 if(kind===1){
 let f=run(initial(3,dir,false,false,false,1,null,false,false),[[70,67],[19,22],[58,49]])
 return [
-{s:f[1],label:bi('倒计时剩 2 步','2 moves to push'),hold:1300},
-{s:f[2],label:bi('倒计时剩 1 步','1 move to push'),hold:1500},
-{s:f[3],label:bi('先落子，再推板挤压','Move first, then wall pushes'),hold:2900}
+{s:f[1],label:bi('剩 2 步挤压','2 moves to push'),hold:1400},
+{s:f[2],label:bi('下步挤压','Push next move'),hold:1600},
+{s:f[3],label:bi('推板前移，挤出即出局','Wall pushes · Pushed off = out'),hold:3100}
 ]}
 if(kind===2){
 let f=run(initial(3,dir,true,false,false,1,null,false,false),[[70,67],[19,22],[58,49]])
@@ -119,7 +119,7 @@ return html.replaceAll('url(#','url(#'+pfx).replaceAll('href="#model','href="#'+
 function mountLiveDemo(box,kind,opts={}){
 if(!box)return {stop(){}}
 let pfx=opts.pfx||'dm-',steps=demoScenarios(kind,opts),idx=0,renderedIdx=-1,timer=null,dead=false,animTok=0
-box.innerHTML='<div class="liveDemo'+(opts.compact?' compact':'')+'"><svg class="demoBoard" viewBox="0 0 ${BW} ${BH}" aria-hidden="true"></svg><div class="demoCtrl"><div class="demoDots">'+steps.map((_,i)=>'<button type="button" class="demoDot" aria-label="'+bi('第 '+(i+1)+' 步','Step '+(i+1))+'" aria-pressed="'+(i===0)+'"></button>').join('')+'</div><span class="demoCap"></span></div></div>'
+box.innerHTML='<div class="liveDemo'+(opts.hero?' hero':opts.compact?' compact':'')+'"><svg class="demoBoard" viewBox="0 0 ${BW} ${BH}" aria-hidden="true"></svg><div class="demoCtrl"><div class="demoDots">'+steps.map((_,i)=>'<button type="button" class="demoDot" aria-label="'+bi('第 '+(i+1)+' 步','Step '+(i+1))+'" aria-pressed="'+(i===0)+'"></button>').join('')+'</div><span class="demoCap"></span></div></div>'
 let svg=box.querySelector('svg'),cap=box.querySelector('.demoCap'),dots=Array.from(box.querySelectorAll('.demoDot'))
 let defs=$('board').querySelector('defs').outerHTML.replaceAll('id="','id="'+pfx).replaceAll('url(#','url(#'+pfx)
 svg.innerHTML=defs+'<rect width="${BW}" height="${BH}" fill="url(#'+pfx+'wood)"/><g class="dGrid" id="'+pfx+'grid">'+$('grid').innerHTML+'</g><g class="dRiver" id="'+pfx+'river"></g><g class="dWall"></g><g class="dTargets"></g><g class="dMarks"></g><g class="dPieces"></g><g class="dFog" pointer-events="none"></g><g class="dFx" pointer-events="none"></g>'
@@ -184,6 +184,9 @@ anims.push(node.animate([
 {transform:pos(68,3,7,.88),offset:.68,opacity:1},
 {transform:pos(96,18,27,.18),opacity:.08}
 ],{duration:PUSH_DUR+160,delay:wDelay,fill:'forwards'}))
+gFx.insertAdjacentHTML('beforeend','<circle class="fxDrop" cx="'+(X(k)+d*58)+'" cy="'+Y(k)+'" r="22" fill="none" stroke="#ff8642" stroke-width="4" opacity="0"/>')
+let ring=gFx.lastElementChild
+if(ring)ring.animate([{transform:'scale(.75)',opacity:0},{transform:'scale(1.1)',opacity:.78,offset:.25},{transform:'scale(1.95)',opacity:0}],{duration:400,delay:wDelay+290,easing:'ease-out',fill:'forwards'})
 }else{
 node.animate([{transform:'translate('+X(k)+'px,'+Y(k)+'px)'},{transform:'translate('+(X(k)+100*d)+'px,'+Y(k)+'px)'}],{duration:Math.max(360,PUSH_DUR-wDelay),delay:wDelay,easing:PUSH_EASE,fill:'forwards'})
 }}}
@@ -342,9 +345,12 @@ dialog[open]{animation:dlgIn .18s cubic-bezier(.22,.72,.25,1)}
 .demoWarn{animation:warnBlink 1s ease-in-out infinite}
 .liveDemo{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;contain:layout style paint}
 .liveDemo.compact{max-width:300px;margin:0 auto}
+.liveDemo.hero{max-width:none;gap:12px}
+.liveDemo.hero .demoBoard{max-width:100%;max-height:calc(100svh - 190px);border-radius:12px;box-shadow:0 0 0 1px #25282b,0 16px 38px -16px #0008}
+.liveDemo.hero .demoCap{font-size:15px;font-weight:550;color:var(--ink)}
 .demoBoard{display:block;width:100%;max-width:336px;max-height:290px;height:auto;border-radius:10px;background:#292d31;box-shadow:0 0 0 1px #25282b,0 10px 26px -12px #0006;font-family:var(--song);contain:layout style paint}
 .demoBoard .stone,.demoBoard .figure,.demoBoard use{filter:none!important}
-.dFx g,.dFx circle,.dFx rect{transform-box:fill-box;transform-origin:center}
+.dFx g,.dFx circle,.dFx rect,.rFx g,.rFx circle,.rFx rect{transform-box:fill-box;transform-origin:center}
 .demoCtrl{display:flex;align-items:center;justify-content:center;gap:10px;min-height:22px;width:100%;flex-wrap:wrap}
 .demoDots{display:inline-flex;align-items:center;gap:6px}
 .demoDot{width:8px;height:8px;min-width:8px;min-height:8px;padding:0;border-radius:99px;border:0;background:var(--line);cursor:pointer;transition:width .18s ease,background .18s ease}
@@ -370,7 +376,6 @@ dialog[open]{animation:dlgIn .18s cubic-bezier(.22,.72,.25,1)}
 #riMeta{margin:-6px 0 12px;font-size:13px;font-weight:600;color:var(--ink);text-align:center}
 #riMeta:empty{display:none}
 #riGo,#rulesClose{width:100%;min-height:44px;font-weight:650}
-#pick #homeDemo{margin:0 auto 22px;max-width:300px}
 @media(prefers-color-scheme:dark){
 #rulesTabs button[aria-pressed=true]{background:#e5e3de;color:#181a1d;border-color:transparent}
 #hintDemoBtn{color:#ffaa78}
@@ -483,7 +488,7 @@ riDemoCtl=mountLiveDemo($('riStage'),k,{pfx:'ri-',dir:st.d||1,fogCheck:st.fogChe
   js = replaceExact(
     js,
     "$('homeDemo').innerHTML=demo(1)",
-    "if(!$('pick').hidden&&!homeDemoCtl){homeDemoCtl=mountLiveDemo($('homeDemo'),1,{pfx:'hd-',compact:true})}",
+    "if(!$('pick').hidden&&!homeDemoCtl){homeDemoCtl=mountLiveDemo($('homeDemo'),1,{pfx:'hd-',hero:true})}",
     `${tag} mount real homeDemo`
   );
 
@@ -599,7 +604,7 @@ let rFog=rVis?fogView(q,rVis)+checkOverlay({...q,end:''},rSide):(rGlobal?checkOv
 gFog.innerHTML=pfxHtml(rFog,'re-')
 gFx.replaceChildren()}
 function revPush(svg,prev,q,map,tok,done){
-let gWall=svg.querySelector('.rWall')
+let gWall=svg.querySelector('.rWall'),gFx=svg.querySelector('.rFx')
 let d=prev.d,edge=d===1?prev.l:prev.r,length=prev.r-prev.l+1
 let backing=gWall.children[1].cloneNode()
 backing.setAttribute('x',d===1?-100:${BW_R});backing.setAttribute('width',100);gWall.prepend(backing)
@@ -621,6 +626,9 @@ anims.push(node.animate([
 {transform:pos(68,3,7,.88),offset:.68,opacity:1},
 {transform:pos(96,18,27,.18),opacity:.08}
 ],{duration:PUSH_DUR+160,delay:wDelay,fill:'forwards'}))
+gFx.insertAdjacentHTML('beforeend','<circle class="fxDrop" cx="'+(X(k)+d*58)+'" cy="'+Y(k)+'" r="22" fill="none" stroke="#ff8642" stroke-width="4" opacity="0"/>')
+let ring=gFx.lastElementChild
+if(ring)ring.animate([{transform:'scale(.75)',opacity:0},{transform:'scale(1.1)',opacity:.78,offset:.25},{transform:'scale(1.95)',opacity:0}],{duration:400,delay:wDelay+290,easing:'ease-out',fill:'forwards'})
 }else{
 node.animate([{transform:'translate('+X(k)+'px,'+Y(k)+'px)'},{transform:'translate('+(X(k)+100*d)+'px,'+Y(k)+'px)'}],{duration:Math.max(360,PUSH_DUR-wDelay),delay:wDelay,easing:PUSH_EASE,fill:'forwards'})
 }}}
@@ -744,6 +752,9 @@ paintReviewStatic(rb,q,rGlobal,rVis,reviewFogSide)
     '跳过|Skip',
     '第 2 步|Step 2',
     '第 3 步|Step 3',
+    '剩 2 步挤压|2 moves to push',
+    '下步挤压|Push next move',
+    '推板前移，挤出即出局|Wall pushes · Pushed off = out',
     '倒计时剩 2 步|2 moves to push',
     '倒计时剩 1 步|1 move to push',
     '先落子，再推板挤压|Move first, then wall pushes',

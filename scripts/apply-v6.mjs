@@ -143,13 +143,18 @@ function patchHtmlV6(fileName, isChess) {
   // CSS for lobby quick-jump pills, clean breadcrumb bar, and smooth spacing
   const v6Css = `
 body:has(#pick:not([hidden])) #homeGamesBtn{display:none}
-#pick #homeDemo{margin:0 auto 22px;max-width:292px}
-#pick #pickTitle{font-size:24px;margin:0 0 18px}
-#pick .lobbyGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:460px;margin:0 auto}
-#pick .lobbyCard{display:grid;justify-items:center;padding:28px 12px;gap:12px;color:var(--ink);font-size:18px;font-weight:700;background:var(--raised);border:1px solid var(--line);border-radius:16px;text-decoration:none;transition:background .16s ease,border-color .16s ease,transform .16s ease}
-#pick .lobbyCard:hover,#pick .lobbyCard:focus-visible{background:#ffe2cb;color:#80350d;border-color:#df712e;transform:translateY(-2px)}
-#pick .lobbyCard b{font:64px/74px serif;display:block}
-#pick .lobbyCard.xq b{border:4px double;border-radius:50%;color:var(--red);font:bold 40px/66px serif;width:74px;height:74px;text-align:center}
+body.starting #settings:has(#pick:not([hidden])){width:min(1040px,100%);max-width:100%;min-height:calc(100svh - 90px);display:grid;align-items:center;padding:clamp(12px,3vh,32px) 0 28px!important}
+#pick .lobbyHero{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(300px,360px);gap:clamp(32px,5vw,72px);align-items:center;text-align:left}
+#pick #homeDemo{width:100%;max-width:min(500px,calc((100svh - 175px) * 1.096));margin:0 auto}
+#pick .lobbyAside{display:flex;flex-direction:column;gap:20px;min-width:0}
+#pick #pickTitle{font-size:28px;font-weight:700;margin:0;letter-spacing:-.01em}
+#pick .lobbyGrid{display:grid;grid-template-columns:1fr;gap:14px;margin:0}
+#pick .lobbyCard{display:grid;grid-template-columns:60px 1fr auto;align-items:center;justify-items:start;padding:18px 22px;gap:16px;color:var(--ink);font-size:19px;font-weight:700;background:var(--raised);border:1px solid var(--line);border-radius:16px;text-decoration:none;transition:background .16s ease,border-color .16s ease,transform .16s ease}
+#pick .lobbyCard:hover,#pick .lobbyCard:focus-visible{background:#ffe2cb;color:#80350d;border-color:#df712e;transform:translateY(-1px)}
+#pick .lobbyCard b{font:46px/56px serif;width:58px;height:58px;display:grid;place-items:center}
+#pick .lobbyCard.xq b{width:58px;height:58px;border:3.5px double;border-radius:50%;color:var(--red);font:bold 31px/1 serif}
+#pick .lobbyCard i{font-style:normal;font-size:22px;line-height:1;color:var(--muted);transition:transform .16s ease,color .16s ease}
+#pick .lobbyCard:hover i,#pick .lobbyCard:focus-visible i{transform:translateX(3px);color:var(--red)}
 .switchBar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:0 0 10px;border-bottom:1px solid var(--line);font-size:13px;flex-wrap:wrap}
 .crumb{display:inline-flex;align-items:center;gap:6px;color:var(--muted);min-width:0}
 .crumb a{color:var(--muted);text-decoration:none;white-space:nowrap}
@@ -160,19 +165,28 @@ body:has(#pick:not([hidden])) #homeGamesBtn{display:none}
 .swapGame:hover{text-decoration:underline}
 @media(prefers-color-scheme:dark){
 #pick .lobbyCard:hover,#pick .lobbyCard:focus-visible{background:#492f23;color:#ffcfab;border-color:#ed9968}
+#pick .lobbyCard:hover i,#pick .lobbyCard:focus-visible i{color:#ffaa78}
 .swapGame{color:#ffaa78}
 }
-@media(max-width:420px){
-#pick .lobbyGrid{gap:12px}
-#pick .lobbyCard{padding:22px 8px;font-size:16px}
-#pick .lobbyCard b{font-size:52px;line-height:62px}
-#pick .lobbyCard.xq b{width:62px;height:62px;font-size:34px;line-height:54px}
+@media(max-width:860px){
+body.starting #settings:has(#pick:not([hidden])){min-height:calc(100svh - 70px);padding:12px 0 24px!important}
+#pick .lobbyHero{grid-template-columns:1fr;gap:20px;text-align:center}
+#pick #homeDemo{max-width:min(380px,100%)}
+.liveDemo.hero .demoBoard{max-height:min(420px,52svh)}
+.liveDemo.hero .demoCap{font-size:14px}
+#pick .lobbyAside{gap:14px}
+#pick #pickTitle{font-size:22px;text-align:center}
+#pick .lobbyGrid{grid-template-columns:1fr 1fr;gap:12px}
+#pick .lobbyCard{grid-template-columns:1fr;justify-items:center;padding:18px 10px;gap:8px;font-size:16px}
+#pick .lobbyCard i{display:none}
+#pick .lobbyCard b{width:52px;height:52px;font-size:40px;line-height:52px}
+#pick .lobbyCard.xq b{width:52px;height:52px;font-size:27px;line-height:1}
 }
 `.trim();
   doc = replaceExact(doc, '</style><body', v6Css + '</style><body', `${tag} v6 css`);
 
   // Enhanced Lobby HTML (#pick)
-  const newPickHtml = `<div id="pick" hidden><section id="homeDemo"></section><h2 id="pickTitle">选择棋种</h2><div class="lobbyGrid"><a class="lobbyCard xq" href="/xiangqi"><b>帥</b>中国象棋</a><a class="lobbyCard ch" href="/chess"><b>♞</b>国际象棋</a></div></div>`;
+  const newPickHtml = `<div id="pick" hidden><div class="lobbyHero"><section id="homeDemo"></section><div class="lobbyAside"><h2 id="pickTitle">选择棋种</h2><div class="lobbyGrid"><a class="lobbyCard xq" href="/xiangqi"><b>帥</b><span>中国象棋</span><i aria-hidden="true">›</i></a><a class="lobbyCard ch" href="/chess"><b>♞</b><span>国际象棋</span><i aria-hidden="true">›</i></a></div></div></div></div>`;
   doc = replaceExact(
     doc,
     '<div id="pick" hidden><section id="homeDemo"></section><h2 id="pickTitle">选择棋种</h2><div><a href="/?game=cn"><b>帥</b>中国象棋</a><a href="/chess"><b>♞</b>国际象棋</a></div></div>',
@@ -372,7 +386,7 @@ if(r.page==='lobby'){
 ${extraInit}chooseSetting('stylePick',${defStyle})
 $('pick').hidden=false;$('form').hidden=true
 if(!$('settings').open)$('settings').show()
-homeDemoCtl?.stop();homeDemoCtl=mountLiveDemo($('homeDemo'),1,{pfx:'hd-',compact:true})
+homeDemoCtl?.stop();homeDemoCtl=mountLiveDemo($('homeDemo'),1,{pfx:'hd-',hero:true})
 document.activeElement?.blur()
 updateRouteTitle();return
 }
