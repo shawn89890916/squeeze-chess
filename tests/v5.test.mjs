@@ -94,6 +94,9 @@ for (const [name, html, N, minPieces] of [['xiangqi', xqHtml, 90, 28], ['chess',
   assert.ok(html.includes('推板前移，挤出即出局'), `${name} has clear Push step 3 label`);
   assert.ok(html.includes('function mountHeroArena('), `${name} has mountHeroArena live Master AI match`);
   assert.ok(html.includes('level:2,history:histKeys'), `${name} hero arena runs Master AI level 2`);
+  assert.ok(html.includes('initial(3,dir,false,false,false,1,null,false,false)'), `${name} hero arena uses faster 3-move Squeeze`);
+  assert.ok(html.includes('demoTap') && html.includes('canTap') && html.includes('svg.onclick='), `${name} has interactive 1-move tap-to-trigger rules board`);
+  assert.ok(html.includes('function maybeJitTip(') && html.includes("'jit-squeeze'") && html.includes("'jit-fog-hb'"), `${name} has one-time JIT first-hazard tips`);
   assert.ok((html.split("mover.setAttribute('transform','translate('+X(b)+' '+Y(b)+')')").length - 1) >= 3, `${name} commits mover transform before hazard phase in demo, arena, and replay`);
   assert.ok(html.includes('function demoFloor(') && html.includes('slab17'), `${name} demo uses real slab17 collapse animation`);
   assert.ok(html.includes('function ensureReviewLayers(') && html.includes('function revPush(') && html.includes('function revFall(') && html.includes('function revExplode('), `${name} has real persistent-layer animated replay board`);

@@ -25,7 +25,7 @@ let run=(st,seq)=>{let cur=st,out=[cur];for(let [a,b] of seq){let nxt=play(cur,a
 if(kind===0){
 let f=run(initial(5,1,false,false,false,1,null,false,true),[[52,36],[13,21],[59,31],[14,22]])
 return [
-{s:f[2],label:bi('标准规则 · 无机关','Standard rules · No hazards'),hold:1500},
+{s:f[2],tap:f[3].last,label:bi('点亮格照将试走','Tap to deliver check'),hold:3200},
 {s:f[3],chk:4,label:bi('落子将军','Check the king'),hold:1700},
 {s:f[4],label:bi('必须解将','Must answer check'),hold:2100}
 ]}
@@ -33,7 +33,7 @@ if(kind===1){
 let f=run(initial(3,dir,false,false,false,1,null,false,false),[[52,36],[12,28],[51,35]])
 return [
 {s:f[1],label:bi('剩 2 步挤压','2 moves to push'),hold:1400},
-{s:f[2],label:bi('下步挤压','Push next move'),hold:1600},
+{s:f[2],tap:f[3].last,label:bi('点亮格走一步，触发推板挤压','Tap to move and trigger the push'),hold:3600},
 {s:f[3],label:bi('推板前移，挤出即出局','Wall pushes · Pushed off = out'),hold:3100}
 ]}
 if(kind===2){
@@ -41,27 +41,27 @@ let seq=dir===1?[[52,36],[12,28],[62,45]]:[[52,36],[12,28],[57,42]]
 let f=run(initial(3,dir,true,false,false,1,null,false,false),seq)
 return [
 {s:f[1],label:bi('边列倒计时剩 2 步','2 moves to collapse'),hold:1300},
-{s:f[2],label:bi('边列松动即将下陷','Edge file shakes & sinks next'),hold:1700},
+{s:f[2],tap:f[3].last,label:bi('点亮格走一步，触发边列下陷','Tap to move and trigger collapse'),hold:3600},
 {s:f[3],label:bi('边列下陷 · 格上出局','File collapses · Pieces lost'),hold:2900}
 ]}
 if(kind===3){
 let f=run(initial(3,1,false,true,false,7,null,false,false),[[52,36],[12,28],[62,45]])
 return [
 {s:f[1],label:bi('橙格为待轰炸区','Marked zone blasts soon'),hold:1300},
-{s:f[2],label:bi('倒计时剩 1 步','1 move to blast'),hold:1500},
+{s:f[2],tap:f[3].last,label:bi('点亮格走一步，触发橙区清场','Tap to move and trigger blast'),hold:3600},
 {s:f[3],label:bi('先落子，再清场轰炸','Move first, then blast clears'),hold:2600}
 ]}
 if(fc===0){
 let f=run(initial(5,1,false,false,false,1,null,true,false,0),[[52,36],[12,28],[51,35],[28,35]])
 return [
-{s:f[0],viewSide:1,label:bi('仅见己方视野','See own vision only'),hold:1500},
-{s:f[1],viewSide:1,label:bi('推进开雾侦察','Advance to reveal fog'),hold:1700},
+{s:f[0],viewSide:1,tap:f[1].last,label:bi('点亮格前进一步，推开迷雾','Tap to move and clear the fog'),hold:3400},
+{s:f[1],viewSide:1,label:bi('推进开雾侦察','Advance to reveal fog'),hold:1500},
 {s:f[4],viewSide:1,label:bi('无将军提示 · 吃王即胜','No check alerts · Capture king'),hold:2600}
 ]}
 let f=run(initial(5,1,false,false,false,1,null,true,false,fc),[[52,36],[12,28],[53,45],[3,39]])
 return [
-{s:f[0],viewSide:1,label:bi('仅见己方视野','See own vision only'),hold:1500},
-{s:f[1],viewSide:1,label:bi('推进开雾侦察','Advance to reveal fog'),hold:1700},
+{s:f[0],viewSide:1,tap:f[1].last,label:bi('点亮格前进一步，推开迷雾','Tap to move and clear the fog'),hold:3400},
+{s:f[1],viewSide:1,label:bi('推进开雾侦察','Advance to reveal fog'),hold:1500},
 {s:f[4],viewSide:1,label:bi('被攻击预警 · 隐去攻击源','Under attack · Source hidden'),hold:2900}
 ]}
 `.trim()
@@ -72,7 +72,7 @@ let run=(st,seq)=>{let cur=st,out=[cur];for(let [a,b] of seq){let nxt=play(cur,a
 if(kind===0){
 let f=run(initial(5,1,false,false,false,1,null,false,true),[[70,67],[3,13],[67,31],[13,3]])
 return [
-{s:f[2],label:bi('传统规则 · 无机关','Classic rules · No hazards'),hold:1500},
+{s:f[2],tap:f[3].last,label:bi('点亮格照将试走','Tap to deliver check'),hold:3200},
 {s:f[3],chk:4,label:bi('照将进攻','Deliver check'),hold:1700},
 {s:f[4],label:bi('必须应将解围','Must resolve check'),hold:2100}
 ]}
@@ -80,34 +80,34 @@ if(kind===1){
 let f=run(initial(3,dir,false,false,false,1,null,false,false),[[70,67],[19,22],[58,49]])
 return [
 {s:f[1],label:bi('剩 2 步挤压','2 moves to push'),hold:1400},
-{s:f[2],label:bi('下步挤压','Push next move'),hold:1600},
+{s:f[2],tap:f[3].last,label:bi('点亮格走一步，触发推板挤压','Tap to move and trigger the push'),hold:3600},
 {s:f[3],label:bi('推板前移，挤出即出局','Wall pushes · Pushed off = out'),hold:3100}
 ]}
 if(kind===2){
 let f=run(initial(3,dir,true,false,false,1,null,false,false),[[70,67],[19,22],[58,49]])
 return [
 {s:f[1],label:bi('边列倒计时剩 2 步','2 moves to collapse'),hold:1300},
-{s:f[2],label:bi('边列松动即将下陷','Edge file shakes & sinks next'),hold:1700},
+{s:f[2],tap:f[3].last,label:bi('点亮格走一步，触发边列下陷','Tap to move and trigger collapse'),hold:3600},
 {s:f[3],label:bi('边列下陷 · 格上出局','File collapses · Pieces lost'),hold:2900}
 ]}
 if(kind===3){
 let f=run(initial(3,1,false,true,false,7,null,false,false),[[70,67],[1,20],[88,69]])
 return [
 {s:f[1],label:bi('橙格为待轰炸区','Marked zone blasts soon'),hold:1300},
-{s:f[2],label:bi('倒计时剩 1 步','1 move to blast'),hold:1500},
+{s:f[2],tap:f[3].last,label:bi('点亮格走一步，触发橙区清场','Tap to move and trigger blast'),hold:3600},
 {s:f[3],label:bi('先落子，再清场轰炸','Move first, then blast clears'),hold:2600}
 ]}
 if(fc===0){
 let f=run(initial(5,1,false,false,false,1,null,true,false,0),[[58,49],[19,22],[88,69],[22,49]])
 return [
-{s:f[0],viewSide:1,label:bi('仅见己方视野','See own vision only'),hold:1500},
-{s:f[1],viewSide:1,label:bi('推进开雾侦察','Advance to reveal fog'),hold:1700},
+{s:f[0],viewSide:1,tap:f[1].last,label:bi('点亮格前进一步，推开迷雾','Tap to move and clear the fog'),hold:3400},
+{s:f[1],viewSide:1,label:bi('推进开雾侦察','Advance to reveal fog'),hold:1500},
 {s:f[4],viewSide:1,label:bi('无将军提示 · 吃将即胜','No check alerts · Capture general'),hold:2600}
 ]}
 let f=run(initial(5,1,false,false,false,1,null,true,false,fc),[[56,47],[19,22],[86,76],[22,58]])
 return [
-{s:f[0],viewSide:1,label:bi('仅见己方视野','See own vision only'),hold:1500},
-{s:f[1],viewSide:1,label:bi('推进开雾侦察','Advance to reveal fog'),hold:1700},
+{s:f[0],viewSide:1,tap:f[1].last,label:bi('点亮格前进一步，推开迷雾','Tap to move and clear the fog'),hold:3400},
+{s:f[1],viewSide:1,label:bi('推进开雾侦察','Advance to reveal fog'),hold:1500},
 {s:f[4],viewSide:1,label:bi('被攻击预警 · 隐去攻击源','Under attack · Source hidden'),hold:2900}
 ]}
 `.trim();
@@ -118,14 +118,14 @@ function pfxHtml(html,pfx){
 return html.replaceAll('url(#','url(#'+pfx).replaceAll('href="#model','href="#'+pfx+'model')}
 function mountLiveDemo(box,kind,opts={}){
 if(!box)return {stop(){}}
-let pfx=opts.pfx||'dm-',steps=demoScenarios(kind,opts),idx=0,renderedIdx=-1,timer=null,dead=false,animTok=0
-box.innerHTML='<div class="liveDemo'+(opts.hero?' hero':opts.compact?' compact':'')+'"><svg class="demoBoard" viewBox="0 0 ${BW} ${BH}" aria-hidden="true"></svg><div class="demoCtrl"><div class="demoDots">'+steps.map((_,i)=>'<button type="button" class="demoDot" aria-label="'+bi('第 '+(i+1)+' 步','Step '+(i+1))+'" aria-pressed="'+(i===0)+'"></button>').join('')+'</div><span class="demoCap"></span></div></div>'
+let pfx=opts.pfx||'dm-',steps=demoScenarios(kind,opts),idx=steps[1]?.tap?1:0,renderedIdx=-1,timer=null,dead=false,animTok=0,busy=false
+box.innerHTML='<div class="liveDemo'+(opts.hero?' hero':opts.compact?' compact':'')+'"><svg class="demoBoard" viewBox="0 0 ${BW} ${BH}" aria-hidden="true"></svg><div class="demoCtrl" data-local><div class="demoDots">'+steps.map((_,i)=>'<button type="button" class="demoDot" aria-label="'+bi('第 '+(i+1)+' 步','Step '+(i+1))+'" aria-pressed="'+(i===idx)+'"></button>').join('')+'</div><span class="demoCap"></span></div></div>'
 let svg=box.querySelector('svg'),cap=box.querySelector('.demoCap'),dots=Array.from(box.querySelectorAll('.demoDot'))
 let defs=$('board').querySelector('defs').outerHTML.replaceAll('id="','id="'+pfx).replaceAll('url(#','url(#'+pfx)
 svg.innerHTML=defs+'<rect width="${BW}" height="${BH}" fill="url(#'+pfx+'wood)"/><g class="dGrid" id="'+pfx+'grid">'+$('grid').innerHTML+'</g><g class="dRiver" id="'+pfx+'river"></g><g class="dWall"></g><g class="dTargets"></g><g class="dMarks"></g><g class="dPieces"></g><g class="dFog" pointer-events="none"></g><g class="dFx" pointer-events="none"></g>'
 let gRiver=svg.querySelector('.dRiver'),gWall=svg.querySelector('.dWall'),gTgt=svg.querySelector('.dTargets'),gMarks=svg.querySelector('.dMarks'),gPieces=svg.querySelector('.dPieces'),gFog=svg.querySelector('.dFog'),gFx=svg.querySelector('.dFx')
 function clearFx(){gFx.replaceChildren()}
-function cancelAnims(){animTok++;try{svg.getAnimations({subtree:true}).forEach(a=>a.cancel())}catch{}}
+function cancelAnims(){animTok++;busy=false;try{svg.getAnimations({subtree:true}).forEach(a=>a.cancel())}catch{}}
 function demoFloor(edge,q,fall=false,dOverride=null){
 let x=edge*100,h=${BH},layer=document.createElementNS(svg.namespaceURI,'g')
 layer.setAttribute('class','pit17')
@@ -155,11 +155,19 @@ let dj=q.dest>=0?q.dest:b
 if(dj>=0&&(!vis||vis[dj]))marks+=frame(dj,'#f7aa61')
 }
 if(st.chk!=null)marks+=frame(st.chk,'#ff5820')
+if(st.tap){
+let [ta,tb]=st.tap
+marks+='<line x1="'+X(ta)+'" y1="'+Y(ta)+'" x2="'+X(tb)+'" y2="'+Y(tb)+'" stroke="#ff9548" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round" opacity=".55"/>'
+marks+='<circle class="demoSrc" cx="'+X(ta)+'" cy="'+Y(ta)+'" r="46" fill="none" stroke="#ff9548" stroke-width="4" opacity=".82"/>'
+marks+='<g class="demoTap" transform="translate('+X(tb)+' '+Y(tb)+')"><circle class="demoTapRing" r="32" fill="#ff7a2e22" stroke="#ff8642" stroke-width="4"/><circle r="12" fill="#ff8642"/></g>'
+}
+svg.classList.toggle('canTap',!!st.tap)
 gMarks.innerHTML=marks
 gPieces.innerHTML=pfxHtml(q.b.map((p,u)=>p==='.'||(vis&&!vis[u])?'':piece(p,u,false)).join(''),pfx)
 gFog.innerHTML=pfxHtml(vis?fogView({...q,end:''},vis)+checkOverlay({...q,end:''},st.viewSide||1):'',pfx)
 clearFx()
 renderedIdx=stepIdx
+busy=false
 return vis}
 function demoPush(prev,q,map,tok,done){
 renderedIdx=-1
@@ -260,6 +268,7 @@ svg.animate([{opacity:.14},{opacity:1}],{duration:220,easing:'ease-in',fill:'for
 }
 return}
 if(animate&&!reduced.matches&&mvOk&&(isPush||isCollapse||isBomb)){
+busy=true
 if(renderedIdx!==prevIdx)paintStatic(prevStep,prevIdx)
 let map=Array(${W*H}).fill(null)
 gPieces.querySelectorAll('[data-i]').forEach(el=>{map[+el.dataset.i]=el})
@@ -324,10 +333,13 @@ timer=setTimeout(()=>{if(dead||document.hidden)return;paint((idx+1)%steps.length
 }
 function stop(){if(timer){clearTimeout(timer);timer=null}}
 function onVis(){if(dead)return;if(document.hidden){stop();cancelAnims()}else{paint(idx,false);schedule()}}
+function onLang(){if(!dead)setTimeout(()=>{steps=demoScenarios(kind,opts);cap.textContent=steps[idx].label},0)}
+svg.onclick=()=>{if(dead||busy||!steps[idx]?.tap)return;let nxt=(idx+1)%steps.length;paint(nxt,true);schedule()}
 document.addEventListener('visibilitychange',onVis)
+$('lang')?.addEventListener('click',onLang)
 dots.forEach((d,k)=>d.onclick=()=>{paint(k,true);schedule()})
-paint(0,false);schedule()
-return {stop:()=>{dead=true;stop();cancelAnims();document.removeEventListener('visibilitychange',onVis)},setStep:i=>{paint(i,true);schedule()}}}
+paint(idx,false);schedule()
+return {stop:()=>{dead=true;stop();cancelAnims();document.removeEventListener('visibilitychange',onVis);$('lang')?.removeEventListener('click',onLang)},setStep:i=>{paint(i,true);schedule()}}}
 let arenaWorkerURL=null
 function mountHeroArena(box,opts={}){
 if(!box)return {stop(){}}
@@ -345,7 +357,7 @@ function killWorker(){if(watchdog){clearTimeout(watchdog);watchdog=null}if(worke
 function cancelAnims(){animTok++;try{svg.getAnimations({subtree:true}).forEach(a=>a.cancel())}catch{}}
 function resetState(flip=false){
 if(flip)dir=-dir
-cur=initial(5,dir,false,false,false,1,null,false,false)
+cur=initial(3,dir,false,false,false,1,null,false,false)
 frames=[cur];histKeys=[posKey(cur)];lastBySide={1:null,[-1]:null}}
 function refreshCap(pushing=false){
 if(pushing){cap.textContent=bi('大师 AI 对弈 · 推板前移，挤出即出局','Master AI · Wall pushes · Pushed off = out');return}
@@ -509,6 +521,10 @@ dialog[open]{animation:dlgIn .18s cubic-bezier(.22,.72,.25,1)}
 .liveDot{width:7px;height:7px;border-radius:50%;background:var(--red);flex:none;animation:livePulse 1.8s ease-in-out infinite}
 .demoBoard{display:block;width:100%;max-width:336px;max-height:290px;height:auto;border-radius:10px;background:#292d31;box-shadow:0 0 0 1px #25282b,0 10px 26px -12px #0006;font-family:var(--song);contain:layout style paint}
 .demoBoard .stone,.demoBoard .figure,.demoBoard use{filter:none!important}
+.demoBoard.canTap{cursor:pointer}
+@keyframes tapPulse{0%,100%{transform:scale(.88);opacity:.62}50%{transform:scale(1.14);opacity:1}}
+.demoTapRing{transform-box:fill-box;transform-origin:center;animation:tapPulse 1.4s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.demoTapRing,.liveDot{animation:none}}
 .dFx g,.dFx circle,.dFx rect,.rFx g,.rFx circle,.rFx rect{transform-box:fill-box;transform-origin:center}
 .demoCtrl{display:flex;align-items:center;justify-content:center;gap:10px;min-height:22px;width:100%;flex-wrap:wrap}
 .demoDots{display:inline-flex;align-items:center;gap:6px}
@@ -635,6 +651,26 @@ riDemoCtl?.stop()
 if(!$('roomIntro').open)$('roomIntro').showModal()
 riDemoCtl=mountLiveDemo($('riStage'),k,{pfx:'ri-',dir:st.d||1,fogCheck:st.fogCheck??1})
 }
+let jitTimer=null
+function maybeJitTip(){
+if(document.body.classList.contains('starting')||!s||s.end||drawOffer||recentEvent||moving||s.standard)return
+let key='',msg=''
+if(s.fog){
+let alerted=s.fogCheck===1&&((me!==0&&danger(s,me))||(mode===1&&danger(s,s.t)))
+if(alerted){key='jit-fog-hb';msg=western?bi('王受攻击，来源藏在迷雾中','King under attack · Source hidden in fog'):bi('将受攻击，来源藏在迷雾中','General under attack · Source hidden in fog')}
+}else{
+let rem=s.n-s.k%s.n
+if(rem===1&&s.bomb){key='jit-bomb';msg=bi('下步落子后，橙格全部清场','Next move blasts the marked zone')}
+else if(rem===1&&s.c&&s.l<s.r){key='jit-collapse';msg=bi('下步落子后，边列连子下陷','Next move collapses the edge file')}
+else if(rem===1&&!s.c&&s.l<s.r){key='jit-squeeze';msg=((reversed()?-s.d:s.d)===1?bi('下步落子后，推板右移一列','Next move pushes the wall right'):bi('下步落子后，推板左移一列','Next move pushes the wall left'))}
+}
+if(!key)return
+let el=$('boardEvent');if(!el||el.textContent)return
+try{if(localStorage.getItem(key))return;localStorage.setItem(key,'1')}catch{return}
+say(el,msg)
+clearTimeout(jitTimer)
+jitTimer=setTimeout(()=>{if(!recentEvent&&el.textContent===msg)say(el,'')},4200)
+}
 `.trim();
   js = replaceExact(
     js,
@@ -677,7 +713,7 @@ if($('roomIntro'))$('roomIntro').addEventListener('close',()=>{riDemoCtl?.stop()
  $('hint').textContent=kind===0||kind===4?bi(desc[0],desc[1]):bi((interval?'每 '+interval+' 步，':'')+desc[0],desc[1]+(interval?' every '+interval+' moves':''))
  $('hint').insertAdjacentHTML('afterbegin',demo(kind));$('blastPanel').hidden=kind!==3`;
 
-  const newHintBlock = ` let desc=kind===0?[${isChess ? "'标准规则，须解将，无机关。','Standard rules. Resolve check.'" : "'传统规则，须应将，无机关。','Classic rules. Resolve check.'"}]:kind===4?[${isChess ? "'仅见己方视野，受击预警，吃王即胜。','Own vision. Check alert, source hidden.'" : "'仅见己方视野，受击预警，吃将即胜。','Own vision. Check alert, source hidden.'"}]:kind===3?['随机轰炸标记区，区内出局。','Clear marked blast zone.']:kind===2?['边列下陷，格上出局。','Outer file sinks.']:custom&&choice.directions===2?['随机一侧挤压一列。','Push from random side.']:custom&&choice.directions===1?['向左挤压一列。','Push left one file.']:['向右挤压一列。','Push right one file.']
+  const newHintBlock = ` let desc=kind===0?[${isChess ? "'标准规则，无棋盘机关。','Standard rules, no hazards.'" : "'传统规则，无棋盘机关。','Classic rules, no hazards.'"}]:kind===4?[${isChess ? "'仅见己方视野，吃王即胜。','Own vision, capture king.'" : "'仅见己方视野，吃将即胜。','Own vision, capture general.'"}]:kind===3?['清场橙区，区内出局。','Clear marked zone.']:kind===2?['边列下陷，格上出局。','Edge file sinks.']:custom&&choice.directions===2?['随机一侧推板，挤出出局。','Random side pushes off.']:custom&&choice.directions===1?['推板左移一列，挤出出局。','Push left, off = out.']:['推板右移一列，挤出出局。','Push right, off = out.']
  let ht=kind===0||kind===4?bi(desc[0],desc[1]):bi((interval?'每 '+interval+' 步，':'')+desc[0],desc[1]+(interval?' every '+interval+' moves':''))
  $('hint').dataset.local=''
  $('hint').innerHTML='<span class="hintTxt">'+ht+'</span><button type="button" id="hintDemoBtn">'+bi('查看演示 ›','Demo ›')+'</button>'
@@ -685,6 +721,18 @@ if($('roomIntro'))$('roomIntro').addEventListener('close',()=>{riDemoCtl?.stop()
  $('blastPanel').hidden=kind!==3`;
   js = replaceExact(js, oldHintBlock, newHintBlock, `${tag} clean #hint bar`);
 
+  js = replaceExact(
+    js,
+    "if(recentEvent)notice18(...recentEvent)\n}",
+    "if(recentEvent)notice18(...recentEvent);else maybeJitTip()\n}",
+    `${tag} updateClock jit tip`
+  );
+  js = replaceExact(
+    js,
+    "bi('迷雾 · 吃将即胜','Fog · Capture the general')));return}",
+    "bi('迷雾 · 吃将即胜','Fog · Capture the general')));maybeJitTip();return}",
+    `${tag} updateClock fog jit tip`
+  );
   // 11) Redirect preview() mini blast grid into #blastMini so #hint isn't clobbered
   js = replaceExact(
     js,
