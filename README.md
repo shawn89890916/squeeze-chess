@@ -66,3 +66,25 @@ node tests/v7.test.mjs
 node scripts/fog/match.mjs xiangqi 10 6 4096
 node scripts/fog/match.mjs chess 10 6 4096
 ```
+
+### 迷雾应将
+
+在迷雾 AI 脚本之后、打包之前执行 `node scripts/fog/upgrade.mjs`。应将策略只读取当前可见局面、历史观察和允许的预警。可见攻击优先排除未解将着法，隐藏攻击用条件概率模型比较攻击方向，并结合推演局面评估防守。能直接取胜时优先取胜。组合模式遇到轰炸或缩圈结算，仍交给逐局面推演。
+
+以下命令从模拟棋局重新拟合隐藏攻击来源的权重。使用仓库已有权重时可跳过。重新拟合后从未注入应将策略的页面执行升级脚本。
+
+```bash
+for game in xiangqi chess; do
+  node scripts/fog/train-defence.mjs "$game" 12000 1500 | node scripts/fog/fit-defence.mjs > "data/$game-defence.json"
+done
+node scripts/fog/upgrade.mjs
+node scripts/pack.mjs
+node tests/fog-defence.test.mjs
+```
+
+用下列命令重放独立的应将测试，参数依次为棋种、起始种子、种子数、每步搜索节点预算。每个种子至多取一个有安全应对且不能直接吃王的局面。完整棋盘只用于生成局面和事后评分，成功代表走完后己方将王未受攻。
+
+```bash
+node scripts/fog/check-bench.mjs xiangqi 2300 300 2048
+node scripts/fog/check-bench.mjs chess 2300 300 2048
+```
