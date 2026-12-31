@@ -1,3 +1,85 @@
+// Party state is independent of the currently selected chess match.
+const PARTY_MODES=['standard','squeeze','collapse','bomb','fog','custom'];
+const partyGameOK=g=>g==='xiangqi'||g==='chess';
+const partyKeyOK=k=>typeof k==='string'&&/^[a-f0-9]{32}$/.test(k);
+const partyToken=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,'0')).join('');
+function partyConfig(game,variant,options={}){
+ if(!partyGameOK(game)||!PARTY_MODES.includes(variant))throw Error('Invalid game or variant');
+ if(!options||typeof options!=='object'||Array.isArray(options))throw Error('Invalid config');
+ const custom=variant==='custom';
+ const combo=custom&&options.combo===true;
+ const kind=combo?'combo':custom&&PARTY_MODES.slice(0,5).includes(options.kind)?options.kind:variant==='custom'?'squeeze':variant;
+ const n=custom&&Number.isInteger(options.n)&&options.n>=1&&options.n<=30?options.n:game==='xiangqi'?(kind==='collapse'?3:kind==='bomb'?5:7):(kind==='collapse'?7:5);
+ const zone=options.zone||{};
+ const bounded=(v,max)=>Number.isInteger(v)?Math.max(0,Math.min(max,v)):1;
+ const rows=bounded(zone.rows,game==='xiangqi'?10:8),cols=bounded(zone.cols,game==='xiangqi'?9:8);
+ const clockTime=[0,180,300,600,900,1800].includes(options.time)?options.time:0;
+ return {kind,combo,shrink:combo&&[0,1,2].includes(options.shrink)?options.shrink:0,bombN:combo&&Number.isInteger(options.bombN)&&options.bombN>=1&&options.bombN<=30?options.bombN:5,fogMask:combo&&[0,1,2,3].includes(options.fogMask)?options.fogMask:0,strictCheck:combo&&options.strictCheck===true,freedom:combo&&[0,1,2].includes(options.freedom)?options.freedom:2,flying:combo&&options.flying===true,castle:options.castle!==false,epRule:options.epRule!==false,autoQueen:options.autoQueen===true,n,d:custom&&options.d===-1?-1:1,c:kind==='collapse',bomb:combo?options.bomb===true:kind==='bomb',fog:kind==='fog',standard:kind==='standard',
+  show:options.show===true&&!(combo&&options.fogMask>0),fogCheck:custom&&options.fogCheck===0?0:1,time:clockTime,inc:clockTime&&[0,3,5,10].includes(options.inc)?options.inc:0,
+  shuffle:custom&&options.shuffle===true,stale:custom?options.stale===true:game==='chess',
+  zone:{lines:zone.lines===true,size:[1,3,5,7].includes(zone.size)?zone.size:1,rows:rows||(!cols?1:0),cols,freedom:[0,1,2].includes(zone.freedom)?zone.freedom:2,flying:zone.flying===true}}
+}
+function partyEngine(game){return game==='chess'?westRoom:room}
+function partyStart(game,variant,options,red,black){
+ const config=partyConfig(game,variant,options),engine=partyEngine(game);
+ let [match]=engine(undefined,{...config,key:red||black,seat:red?0:1});
+ if(red&&black)[match]=engine(match,{key:black});
+ return {game,variant,config,match};
+}
+function partyRoom(r,o){
+ if(!partyKeyOK(o.key))throw Error('Invalid seat');
+ if(!r){
+  if(o.create!==true||!partyGameOK(o.game)||!PARTY_MODES.includes(o.variant))throw Error('Room missing');
+  const init=partyStart(o.game,o.variant,o.options,o.seat===1?null:o.key,o.seat===1?o.key:null);
+  if(o.seat===2&&crypto.getRandomValues(new Uint8Array(1))[0]<128){init.match.black=init.match.red;delete init.match.red}
+  r={...init,version:1,proposal:null,chat:[],chatSeq:0,members:[o.key,null]};
+ }
+ if(!r.members[1]&&r.members[0]!==o.key)r.members[1]=o.key;
+ const member=r.members[0]===o.key?1:r.members[1]===o.key?-1:0;
+ if(!member)throw Error('Room full');
+ if(!r.match.red&&r.match.black!==o.key)r.match.red=o.key;
+ if(!r.match.black&&r.match.red!==o.key)r.match.black=o.key;
+ let t=r.match.red===o.key?1:r.match.black===o.key?-1:0;
+ if(!t)throw Error('Room full');
+ const ready=!!(r.match.red&&r.match.black),now=Date.now();
+ let error='',changedGame=false;
+ const mutable=(o.i!==undefined||o.k!==undefined||o.resign!==undefined||o.undo!==undefined||o.rematch!==undefined||o.dispute!==undefined||!!o.partyAction);
+ if(mutable&&(o.version!==r.version||(!o.partyAction&&o.round!==(r.match.round||1))))error='stale';
+ if(!error&&o.partyAction){
+  const a=o.partyAction;
+  if(!a||typeof a!=='object'||Array.isArray(a))error='invalid';
+  else if(a.type==='propose'&&r.proposal){error='pending'}
+  else if(a.type==='propose'){
+   try{
+    const config=partyConfig(a.game,a.variant,a.options);
+    if(!ready){
+     const next=partyStart(a.game,a.variant,config,r.match.red,r.match.black);
+     Object.assign(r,next);r.version++;r.proposal=null;changedGame=true;
+    }else r.proposal={id:partyToken(),by:member,game:a.game,variant:a.variant,config,at:now};
+   }catch{error='invalid'}
+  }else if(a.type==='accept'||a.type==='reject'||a.type==='cancel'){
+   const p=r.proposal;
+   if(!p||p.id!==a.id||a.type==='cancel'&&p.by!==member||a.type!=='cancel'&&p.by===member)error='stale';
+   else if(a.type==='accept'){
+    const next=partyStart(p.game,p.variant,p.config,r.match.red,r.match.black);
+    Object.assign(r,next);r.version++;r.proposal=null;changedGame=true;
+   }else r.proposal=null;
+  }else error='invalid';
+ }
+ if(typeof o.message==='string'&&o.message.trim()&&o.message.length<=180&&typeof o.mid==='string'&&/^[a-f0-9]{24}$/.test(o.mid)){
+  const duplicate=r.chat.some(m=>m.id===o.mid||m.t===member&&now-m.time<600);
+  if(!duplicate){
+   r.chat.push({id:o.mid,t:member,time:now,text:o.message.trim(),n:++r.chatSeq});
+   if(r.chat.length>100)r.chat.shift();
+  }
+ }
+ const action=!error&&!changedGame&&!o.partyAction?{key:o.key,i:o.i,j:o.j,k:o.k,promotion:o.promotion,dispute:o.dispute,resign:o.resign,undo:o.undo,rematch:o.rematch}:{key:o.key};
+ let roundBefore=r.match.round||1;
+ let [match,out]=partyEngine(r.game)(r.match,action);r.match=match;
+ if((match.round||1)!==roundBefore)r.proposal=null;
+ return [r,{...out,chat:r.chat,party:{seat:member,game:r.game,variant:r.variant,config:r.config,version:r.version,proposal:r.proposal,error}}];
+}
+
 export class Match{
 constructor(state){this.db=state.storage}
 async fetch(req){
@@ -8,8 +90,9 @@ if(new URL(req.url).pathname==='/feedback'){
  await tx.put('position-'+(n%1024),row);await tx.put('count',n+1);return {ok:true}
 }
 let old=await tx.get('r'),before=JSON.stringify(old)
-let [r,out]=(new URL(req.url).pathname.startsWith('/w/')?westRoom:room)(old,o)
-if(JSON.stringify(r)!==before){await tx.put('r',r);await tx.setAlarm(Date.now()+86400000)}
+let party=new URL(req.url).pathname.startsWith('/p/')
+let [r,out]=(party?partyRoom:new URL(req.url).pathname.startsWith('/w/')?westRoom:room)(old,o)
+if(JSON.stringify(r)!==before){await tx.put('r',r);await tx.setAlarm(Date.now()+(party?30:1)*86400000)}
 return out})
 return Response.json(out)
 }catch{return new Response(null,{status:400})}}
@@ -54,8 +137,8 @@ function parseRoute(rawPath){
  if(parts.length===2&&parts[1]==='history'){
   return {page:'history',game:g,canonical:'/'+g+'/history',title:'历史棋谱 · '+gm.name,desc:'查看本机保存的'+gm.name+'历史对局与复盘。'};
  }
- if(parts.length===3&&parts[1]==='room'&&/^[a-f0-9]{24}$/.test(parts[2])){
-  return {page:'room',game:g,roomId:parts[2],canonical:'/'+g+'/room/'+parts[2],title:'好友联机 · '+gm.name,desc:'点击加入好友房间，立即开始'+gm.name+'对局。'};
+ if(parts.length===3&&['room','party'].includes(parts[1])&&/^[a-f0-9]{24}$/.test(parts[2])){
+  return {page:'room',game:g,roomId:parts[2],canonical:'/'+g+'/'+parts[1]+'/'+parts[2],title:'好友联机 · '+gm.name,desc:'点击加入好友房间，立即开始'+gm.name+'对局。'};
  }
  return null;
 }
@@ -64,7 +147,7 @@ function injectMeta(doc,route){
  let t=esc(route.title),d=esc(route.desc),c='https://chess.navopath.com'+route.canonical;
  return doc.replace(/<title>[^<]*<\/title>/,'<title>'+t+'</title><meta name="description" content="'+d+'"><meta property="og:title" content="'+t+'"><meta property="og:description" content="'+d+'"><link rel="canonical" href="'+c+'">');
 }
-const notFoundHtml='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>页面不存在 · 挤压棋局</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><style>:root{color-scheme:light dark;--bg:#f5f3ee;--ink:#1f2328;--muted:#5c646d;--line:#1f232824;--accent:#d9621f}@media(prefers-color-scheme:dark){:root{--bg:#15181b;--ink:#eceae4;--muted:#9aa3ad;--line:#ffffff22;--accent:#f18944}}*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:center}.code{font-size:64px;font-weight:800;letter-spacing:-.04em;color:var(--accent);line-height:1;margin:0 0 12px}h1{font-size:22px;margin:0 0 8px}p{margin:0 0 24px;color:var(--muted)}nav{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}a{padding:9px 18px;border-radius:99px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;transition:background .15s,border-color .15s}a.primary{background:var(--ink);color:var(--bg);border-color:transparent}a:hover{border-color:var(--accent)}</style></head><body><main><div class="code">404</div><h1>页面不存在</h1><p>你访问的子页面地址无效或已移动。</p><nav><a class="primary" href="/">返回大厅</a><a href="/xiangqi">中国象棋</a><a href="/chess">国际象棋</a></nav></main></body></html>';
+const notFoundHtml='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>页面不存在 · 挤压棋局</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><style>:root{color-scheme:light dark;--bg:#f5f3ee;--ink:#1f2328;--muted:#5c646d;--line:#1f232824;--accent:#d9621f}@media(prefers-color-scheme:dark){:root{--bg:#15181b;--ink:#eceae4;--muted:#9aa3ad;--line:#ffffff22;--accent:#f18944}}*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:center}.code{font-size:64px;font-weight:800;letter-spacing:-.04em;color:var(--accent);line-height:1;margin:0 0 12px}h1{font-size:22px;margin:0 0 8px}p{margin:0 0 24px;color:var(--muted)}nav{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}a{padding:9px 18px;border-radius:99px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;transition:background .15s,border-color .15s}a.primary{background:var(--ink);color:var(--bg);border-color:transparent}a:hover{border-color:var(--accent)}</style></head><body><main><div class="code">404</div><h1>页面不存在</h1><p>你访问的子页面地址无效或已移动。</p><nav><a class="primary" href="/">返回大厅</a><a href="/xiangqi">中国象棋</a><a href="/chess">国际象棋</a></nav></main><script>try{if((localStorage.getItem("squeeze.lang")||(/^zh/i.test(navigator.language)?"zh":"en"))==="en"){document.documentElement.lang="en";document.title="Page Not Found · Squeeze Chess";document.querySelector("h1").textContent="Page not found";document.querySelector("p").textContent="This page does not exist or has moved.";var a=document.querySelectorAll("nav a");a[0].textContent="Back to Lobby";a[1].textContent="Xiangqi";a[2].textContent="Chess"}}catch(e){}</script></body></html>';
 export default {fetch(req,env){
 let url=new URL(req.url),path=url.pathname
 if(path==='/favicon.svg'||path==='/favicon.ico')return new Response(faviconSvg,{headers:{'Content-Type':'image/svg+xml;charset=utf-8','Cache-Control':'public,max-age=86400'}})
@@ -72,7 +155,8 @@ if(path==='/rig19.js')return new Response(rig,{headers:{'Content-Type':'applicat
 if(path==='/press19.mp3')return new Response(Uint8Array.from(atob(audio),s=>s.charCodeAt(0)),{headers:{'Content-Type':'audio/mpeg','Cache-Control':'public,max-age=86400'}})
 if(path==='/feedback'&&req.method==='POST'&&req.headers.get('content-type')==='application/json'&&+req.headers.get('content-length')<=1024)return env.GAME.get(env.GAME.idFromName('draw-feedback')).fetch(req)
 if(path==='/lan.mjs'||path==='/chess-lan.mjs')return new Response(lan(path==='/lan.mjs'?'':'/chess'),{headers:{'Content-Disposition':'attachment; filename='+path.slice(1),'Content-Type':'application/octet-stream'}})
-if(/^\/[rw]\/[a-f0-9]{24}$/.test(path)&&req.method==='POST'&&req.headers.get('content-type')==='application/json'&&+req.headers.get('content-length')<=2048)return env.GAME.get(env.GAME.idFromName(path)).fetch(req)
+if(/^\/[rwp]\/[a-f0-9]{24}$/.test(path)&&req.method==='POST'&&req.headers.get('content-type')==='application/json'&&+req.headers.get('content-length')<=2048)return env.GAME.get(env.GAME.idFromName(path)).fetch(req)
+if(/^\/party\/[a-f0-9]{24}$/.test(path)) return Response.redirect(url.origin+'/xiangqi'+path,302)
 let route=parseRoute(path)
 if(route){
  let doc=route.game==='chess'?west:html

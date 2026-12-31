@@ -88,3 +88,19 @@ node tests/fog-defence.test.mjs
 node scripts/fog/check-bench.mjs xiangqi 2300 300 2048
 node scripts/fog/check-bench.mjs chess 2300 300 2048
 ```
+
+
+## 持久联机房间（Party）
+- 新建好友联机时使用 `/party/<24位十六进制房间ID>` 邀请，后台根据当前对局进入中国象棋或国际象棋；双方换游戏后，房间身份、邀请链接和消息仍保留。
+- `/<game>/party/<id>` 是实际对局地址，服务端 `POST /p/<id>` 在同一个独立 Match Durable Object 中保存双方身份、棋局与房间消息。旧 `/r/<id>`、`/w/<id>` 与局域网模式不变。
+- 双方都可提议新对局，待另一方明确同意才切换；拒绝或撤回保留当前棋局。未入座时可直接调整。自定义组合、现有重赛/悔棋/认输和计时规则沿用原引擎。
+- 房间的消息记录最多 100 条，单条最多 180 字；不泄露入座密钥。持续使用时刷新保存期限，30 天无状态变更后自动清理。对局结束后仍能发消息。
+- 新旧协议共享原 Worker 和 Match 绑定，不需新建云资源或执行迁移。
+
+回归：
+```bash
+node scripts/pack.mjs
+node tests/party.test.mjs
+# 在具有 Playwright 与 Chromium 的开发机执行双浏览器测试：
+node tests/party-browser.test.mjs
+```
