@@ -1636,8 +1636,10 @@ let p=(rawPath||'/').split('?')[0].split('#')[0]
 if(p.length>1)p=p.replace(/\/+$/,'')
 if(p==='/')return {page:'lobby',modeIdx:2,rulesTab:1,roomId:''}
 let parts=p.slice(1).split('/')
+if(parts.length===2&&['party','room'].includes(parts[0])&&/^(?:\d{6}|[a-f0-9]{24})$/.test(parts[1]))return {page:'room',persistent:true,modeIdx:0,rulesTab:1,roomId:parts[1]}
 if(parts[0]!==GAME_SLUG)return {page:'other',path:p,modeIdx:2,rulesTab:1,roomId:''}
 if(parts.length===1)return {page:'play',modeIdx:2,rulesTab:1,roomId:''}
+if(parts.length===3&&['ai','local'].includes(parts[1])&&MODE_SLUGS.includes(parts[2]))return {page:'session',players:parts[1]==='local'?1:0,modeIdx:MODE_SLUGS.indexOf(parts[2]),rulesTab:1,roomId:''}
 if(parts.length===2&&MODE_SLUGS.includes(parts[1]))return {page:'play',modeIdx:MODE_SLUGS.indexOf(parts[1]),rulesTab:1,roomId:''}
 if(parts.length===2&&parts[1]==='rules')return {page:'rules',modeIdx:2,rulesTab:2,roomId:''}
 if(parts.length===3&&parts[1]==='rules'){let ri=MODE_SLUGS.indexOf(parts[2]);if(ri>=0&&ri<5)return {page:'rules',modeIdx:2,rulesTab:ri,roomId:''}}
@@ -1660,7 +1662,7 @@ if($('crumbMode'))$('crumbMode').textContent=enUI()?MODE_TITLE_EN[modeIdx]:MODE_
 if($('swapGameLink')){$('swapGameLink').href='/'+OTHER_SLUG+'/'+ms;$('swapGameLink').textContent=bi('切换中国象棋 ›','Switch to Xiangqi ›')}
 }
 function syncUrl(targetPath,replace=false){
-try{if(location.pathname!==targetPath)history[replace?'replaceState':'pushState'](null,'',targetPath)}catch{}
+try{if(location.pathname+location.search!==targetPath)history[replace?'replaceState':'pushState'](null,'',targetPath)}catch{}
 let r=parseClientRoute(targetPath)
 if(r.page!=='other')document.title=routeTitleFor(r)
 updateCrumbUI(choice?.stylePick??2)
@@ -2201,8 +2203,8 @@ function recoverPending(){
 }
 function roomJoinPath(input){
  const raw=String(input||'').trim();
- if(/^\d{6}$/.test(raw))return '/party/'+raw;
- try{const u=new URL(raw,location.origin);if(u.origin===location.origin&&/^\/(?:party\/|(?:xiangqi|chess)\/(?:room|party)\/)(?:\d{6}|[a-f0-9]{24})\/?$/.test(u.pathname))return u.pathname.replace(/\/$/,'')}catch{}
+ if(/^\d{6}$/.test(raw))return '/room/'+raw;
+ try{const u=new URL(raw,location.origin);if(u.origin===location.origin&&/^\/(?:(?:room|party)\/|(?:xiangqi|chess)\/(?:room|party)\/)(?:\d{6}|[a-f0-9]{24})\/?$/.test(u.pathname))return u.pathname.replace(/\/$/,'')}catch{}
  return null
 }
 function installJoinCode(){
@@ -2213,7 +2215,9 @@ function installJoinCode(){
  $('joinCodeForm').onsubmit=e=>{e.preventDefault();const path=roomJoinPath($('joinCodeInput').value);if(!path){$('joinCodeError').textContent=bi('请输入正确的 6 位邀请码或邀请链接','Enter a valid 6-digit code or invite link');return}location.assign(path)}
 }
 
-function partyLink(){return location.origin+'/party/'+id}
+function activeRoomPath(){return party?'/room/'+id+(GAME_SLUG==='chess'?'?game=chess':''):'/'+GAME_SLUG+'/room/'+id}
+function partyLink(){return location.origin+'/room/'+id}
+function soloPath(idx=choice.stylePick,players=mode){return '/'+GAME_SLUG+'/'+(players===1?'local':'ai')+'/'+MODE_SLUGS[idx]}
 function partyBookKey(){return party&&id?id+'-party-'+partyRev:id}
 function partyName(game){return game==='chess'?bi('国际象棋','Chess'):bi('中国象棋','Xiangqi')}
 function partyMode(variant){let i=MODE_SLUGS.indexOf(variant);return i<0?variant:(enUI()?MODE_TITLE_EN[i]:MODE_TITLE_ZH[i])}
@@ -2322,7 +2326,7 @@ function explore20(){
  }
  if(!moves(position,true).length)return
  epoch++;clearTimeout(timer);if(clockTimer){clearInterval(clockTimer);clockTimer=null}clock=null;clockTimeoutReq=false;cancelMotion();clearProof();clearEvent()
- if(id){id='';syncUrl('/'+GAME_SLUG+'/'+MODE_SLUGS[currentModeKind(position)],true)}
+ if(id){id='';syncUrl(soloPath(currentModeKind(position),1),true)}
  ready=true;expired=false;busy=false;disconnected=false;awaitingSeat=false
  fogWait=false;localSplit=false;liveFogView=0;undoReq=null;undoToast=null;rematchReq=null;rematchNoteSeen=0;roomRound=0
  mode=1;me=1;practice=false;paused=false;sel=-1;cursor=-1;future=[];stack=[]
@@ -3415,7 +3419,7 @@ let res=await fetch((party?'/p/':'/w/')+id,{method:'POST',headers:{'Content-Type
 if(v!==epoch)return
 if(res.status===409&&pendingCreate&&payload.create===true){
  if(++pendingCreate.attempts>=16){clearPending();awaitingSeat=false;ready=false;expired=true;panel();$('status').textContent=bi('暂时无法创建房间，请重试','Could not allocate a room; try again');return}
- id=shortRoomCode();pendingCreate.id=id;savePending();syncUrl('/'+GAME_SLUG+(party?'/party/':'/room/')+id,true);resetBook();return sync(data)
+ id=shortRoomCode();pendingCreate.id=id;savePending();syncUrl(activeRoomPath(),true);resetBook();return sync(data)
 }
 if(res.status>=500)throw Error();if(!res.ok){if(pendingCreate)clearPending();awaitingSeat=false;B.style.visibility='';ready=false;clearTimeout(timer);expired=true;panel();$('status').textContent='房间不存在或已过期';return}
 let out=await res.json();if(v!==epoch)return
@@ -3423,7 +3427,7 @@ if(pendingCreate){saveSeat();clearPending()}
 let newPartyMatch=false
 if(party&&out.party){
  const prev=partyRev;newPartyMatch=prev!==out.party.version;partySnapshot=out.party
- if(out.party.game!==GAME_SLUG){if(prev)persist();expired=true;location.replace('/'+out.party.game+'/party/'+id);return}
+ if(out.party.game!==GAME_SLUG){if(prev)persist();expired=true;location.replace('/room/'+id+(out.party.game==='chess'?'?game=chess':''));return}
  if(newPartyMatch){
   if(prev)persist()
   partyRev=out.party.version;cancelMotion();clearProof();clearEvent();stack=[];future=[];sel=-1;undoReq=null;undoToast=null;clock=null;fogWait=false;drawOffer=false;disputed=false;roomRound=0;rematchReq=null;rematchNoteSeen=0
@@ -3613,7 +3617,7 @@ practice=custom&&!mode&&choice.training===1;paused=false;future=[]
 if(practice){me=0;difficulty=2}
 else if(!mode)me=choice.seats===2?(Math.random()<.5?1:-1):choice.seats?-1:1
 id=mode>=2?shortRoomCode():'';party=mode===2&&location.protocol!=='http:';partyRev=0;partySnapshot=null
-syncUrl(id?'/'+GAME_SLUG+(party?'/party/':'/room/')+id:'/'+GAME_SLUG+'/'+MODE_SLUGS[choice.stylePick],false)
+syncUrl(id?activeRoomPath():soloPath(),false)
 $('settings').close();enter()
 homeDemoCtl?.stop();resetBook();if(id){try{sessionStorage.setItem('intro-'+id,'1')}catch{}clock=null;awaitingSeat=true;join(true);if(pendingRandomBanner){pendingRandomBanner=false;let msg=bi('随机组合 · ','Random Mix · ')+comboSummary(s);say($('boardEvent'),msg);clearTimeout(jitTimer);jitTimer=setTimeout(()=>{if(!recentEvent&&$('boardEvent')?.textContent===msg)say($('boardEvent'),'')},4500)}sync(comboMode?{...comboPayload,time:clockSpec.time,inc:clockSpec.inc,seat:choice.seats}:{n:s.n,d:s.d,c:s.c,bomb:s.bomb,fog:!!s.fog,fogCheck:custom?choice.fogCheckPick:1,standard:!!s.standard,time:clockSpec.time,inc:clockSpec.inc,seat:choice.seats,zone:s.zone,shuffle:s.shuffle,stale:s.stale,show:s.show})}else {if(s.fog)localSplit=false;pendingCurtainEvent=null;initLocalClock(clockSpec);launch()}
 }
@@ -4206,6 +4210,9 @@ if($('archive')?.open)$('archive').close()
 if($('settings')?.open)$('settings').close()
 localSplit=false;awaitingSeat=true;party=!!r.persistent;partyRev=0;partySnapshot=null;enter();id=r.roomId;mode=location.protocol==='http:'?3:2;chooseSetting('players',mode);const recover=recoverPending();if(recover){join(true,recover);sync(recover.payload.options||recover.payload)}else{join();sync()}updateRouteTitle();return
 }
+if(r.page==='session'){
+ chooseSetting('stylePick',r.modeIdx);chooseSetting('players',r.players);$('pick').hidden=true;$('form').hidden=false; queueMicrotask(()=>$('form').onsubmit({preventDefault(){}}));updateRouteTitle();return
+}
 if(r.page==='lobby'){
 chooseSetting('stales',choice.stales);chooseSetting('stylePick',2)
 $('pick').hidden=false;$('form').hidden=true
@@ -4224,7 +4231,7 @@ if(isBoot&&!id&&r.page==='play'){$('chooseTitle').setAttribute('tabindex','-1');
 updateRouteTitle()
 }finally{routeBooting=false}}
 document.addEventListener('click',e=>{if(party&&id&&e.target.closest('#swapGameLink')){e.preventDefault();openParty17(OTHER_SLUG)}});
-window.addEventListener('popstate',()=>{let r=parseClientRoute(location.pathname);if(r.page==='other'||r.page==='lobby'){location.assign(location.pathname);return}applyClientRoute(r,false)})
+window.addEventListener('popstate',()=>{let r=parseClientRoute(location.pathname);if(['other','lobby','play','room','session'].includes(r.page)){location.reload();return}applyClientRoute(r,false)})
 installJoinCode();applyClientRoute(parseClientRoute(location.pathname),true)
 
 

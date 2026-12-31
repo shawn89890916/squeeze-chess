@@ -33,15 +33,15 @@ let propose=await (await req(path,{key:guest,version:1,partyAction:{type:'propos
 let switched=await (await req(path,{key:first,version:1,partyAction:{type:'accept',id:propose.party.proposal.id}})).json();
 assert.equal(switched.party.game,'chess');assert.equal(switched.party.version,2);assert.equal(switched.s.b.length,64);assert(switched.ready);
 let reload=await (await req(path,{key:guest})).json();assert.equal(reload.party.seat,-1);assert.equal(reload.party.game,'chess');
-let invite=await req('/party/'+id);assert.equal(invite.status,302);assert.equal(new URL(invite.headers.get('Location')).pathname,'/xiangqi/party/'+id);
-assert.equal((await req('/chess/party/'+id)).status,200);assert.equal((await req('/xiangqi/party/'+id)).status,200);
+let invite=await req('/party/'+id);assert.equal(invite.status,302);assert.equal(new URL(invite.headers.get('Location')).pathname,'/room/'+id);
+assert.equal((await req('/room/'+id)).status,200);assert.equal((await req('/room/'+id+'?game=chess')).status,200);assert.equal((await req('/chess/party/'+id)).status,200);assert.equal((await req('/xiangqi/party/'+id)).status,200);
 assert(!JSON.stringify(switched).includes(first));assert(!JSON.stringify(switched).includes(guest));
 assert.equal((await namespaces.get('short-room:'+id).storage.get('r')).createdBy,first);
 for(const game of ['chess','xiangqi']){
  const html=fs.readFileSync('src/'+game+'.html','utf8'),start=html.indexOf('function shortRoomCode(){'),end=html.indexOf('function installJoinCode(){',start);
  const data=new Map(),ctx=vm.createContext({crypto:{getRandomValues(a){a[0]=42;return a}},Uint32Array,URL,location:{origin:base},id,party:true,key:first,sessionStorage:{getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)},localStorage:{setItem:(k,v)=>data.set(k,v)}});
  vm.runInContext(html.slice(start,end)+'\nglobalThis.setPending=v=>{pendingCreate=v;savePending()};globalThis.clear=clearPending;',ctx);
- assert.equal(ctx.shortRoomCode(),id);assert.equal(ctx.roomJoinPath(id),'/party/'+id);assert.equal(ctx.roomJoinPath(base+'/party/'+id),'/party/'+id);assert.equal(ctx.roomJoinPath('https://evil.invalid/party/'+id),null);assert.equal(ctx.roomJoinPath('12345'),null);
+ assert.equal(ctx.shortRoomCode(),id);assert.equal(ctx.roomJoinPath(id),'/room/'+id);assert.equal(ctx.roomJoinPath(base+'/party/'+id),'/party/'+id);assert.equal(ctx.roomJoinPath('https://evil.invalid/party/'+id),null);assert.equal(ctx.roomJoinPath('12345'),null);
  ctx.setPending({id,key:first,party:true,attempts:0,payload:create(first)});assert.equal(ctx.recoverPending().key,first);ctx.clear();assert.equal(ctx.recoverPending(),null);
 }
 console.log('PASS: 6-digit leading zero; concurrent collision 200/409; same creator retry idempotent; cross-mode collision; guest auth; third-seat rejection; same room cross-game switch; refresh; paste code and invite URL; pending creation recovery');

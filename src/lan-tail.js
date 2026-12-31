@@ -23,6 +23,9 @@ function parseRoute(rawPath){
   let dm=gm.defMode,mm=MODE_META[dm];
   return {page:'play',game:g,mode:dm,canonical:'/'+g,title:gm.name+' · 挤压棋局',desc:mm.desc};
  }
+ if(parts.length===3&&['ai','local'].includes(parts[1])&&MODE_META[parts[2]]){
+  let m=parts[2],mm=MODE_META[m];return {page:'session',game:g,mode:m,canonical:'/'+g+'/'+parts[1]+'/'+m,title:mm.name+gm.name+' · '+(parts[1]==='ai'?'人机':'同机'),desc:mm.desc};
+ }
  if(parts.length===2&&MODE_META[parts[1]]){
   let m=parts[1],mm=MODE_META[m];
   return {page:'play',game:g,mode:m,canonical:'/'+g+'/'+m,title:mm.name+gm.name+' · NavoPath',desc:mm.desc};
@@ -67,7 +70,7 @@ if(/^\/[rw]\/(?:\d{6}|[a-f0-9]{24})$/.test(pathOnly)&&req.method==='POST'&&req.h
  rooms.set(roomKey,r);res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(out))
 }
 if(req.method==='GET'||req.method==='HEAD'){
- if(/^\/party\/\d{6}$/.test(pathOnly)){
+ if(/^\/(?:room|party)\/\d{6}$/.test(pathOnly)){
   const code=pathOnly.split('/').at(-1),r=rooms.get('short-room:'+code);
   if(!r){res.writeHead(404);return res.end(notFoundHtml)}
   res.writeHead(302,{Location:'/'+(r.roomKind==='w'?'chess':'xiangqi')+'/room/'+code});return res.end()

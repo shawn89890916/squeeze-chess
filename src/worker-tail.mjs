@@ -126,6 +126,9 @@ function parseRoute(rawPath){
   let dm=gm.defMode,mm=MODE_META[dm];
   return {page:'play',game:g,mode:dm,canonical:'/'+g,title:gm.name+' · 挤压棋局',desc:mm.desc};
  }
+ if(parts.length===3&&['ai','local'].includes(parts[1])&&MODE_META[parts[2]]){
+  let m=parts[2],mm=MODE_META[m];return {page:'session',game:g,mode:m,canonical:'/'+g+'/'+parts[1]+'/'+m,title:mm.name+gm.name+' · '+(parts[1]==='ai'?'人机':'同机'),desc:mm.desc};
+ }
  if(parts.length===2&&MODE_META[parts[1]]){
   let m=parts[1],mm=MODE_META[m];
   return {page:'play',game:g,mode:m,canonical:'/'+g+'/'+m,title:mm.name+gm.name+' · NavoPath',desc:mm.desc};
@@ -160,7 +163,8 @@ if(path==='/press19.mp3')return new Response(Uint8Array.from(atob(audio),s=>s.ch
 if(path==='/feedback'&&req.method==='POST'&&req.headers.get('content-type')==='application/json'&&+req.headers.get('content-length')<=1024)return env.GAME.get(env.GAME.idFromName('draw-feedback')).fetch(req)
 if(path==='/lan.mjs'||path==='/chess-lan.mjs')return new Response(lan(path==='/lan.mjs'?'':'/chess'),{headers:{'Content-Disposition':'attachment; filename='+path.slice(1),'Content-Type':'application/octet-stream'}})
 if(/^\/[rwp]\/(?:\d{6}|[a-f0-9]{24})$/.test(path)&&req.method==='POST'&&req.headers.get('content-type')==='application/json'&&+req.headers.get('content-length')<=2048)return env.GAME.get(env.GAME.idFromName(/\/\d{6}$/.test(path)?'short-room:'+path.split('/').at(-1):path)).fetch(req)
-if(/^\/party\/(?:\d{6}|[a-f0-9]{24})$/.test(path)) return Response.redirect(url.origin+'/xiangqi'+path,302)
+if(/^\/party\/(?:\d{6}|[a-f0-9]{24})$/.test(path))return Response.redirect(url.origin+path.replace('/party/','/room/'),302)
+if(/^\/room\/(?:\d{6}|[a-f0-9]{24})$/.test(path)){let g=url.searchParams.get('game')==='chess'?'chess':'xiangqi';return new Response(injectMeta(g==='chess'?west:html,{page:'room',game:g,canonical:path,title:'好友联机 · '+GAME_META[g].name,desc:'点击加入好友房间，立即开始对局。'}),{headers:{'content-type':'text/html;charset=utf-8','referrer-policy':'no-referrer'}})}
 let route=parseRoute(path)
 if(route){
  let doc=route.game==='chess'?west:html
