@@ -90,12 +90,16 @@ if(new URL(req.url).pathname==='/feedback'){
  await tx.put('position-'+(n%1024),row);await tx.put('count',n+1);return {ok:true}
 }
 let old=await tx.get('r'),before=JSON.stringify(old)
-let party=new URL(req.url).pathname.startsWith('/p/')
-let [r,out]=(party?partyRoom:new URL(req.url).pathname.startsWith('/w/')?westRoom:room)(old,o)
+let pathname=new URL(req.url).pathname,party=pathname.startsWith('/p/'),kind=pathname.split('/')[1],short=/^\/[rwp]\/\d{6}$/.test(pathname)
+if(o.create===true&&old&&((party?old.members?.[0]:old.createdBy)!==o.key||short&&old.roomKind!==kind))throw Error('ROOM_CODE_TAKEN')
+if(short&&old&&old.roomKind!==kind)throw Error('ROOM_CODE_TAKEN')
+if(short&&!old&&o.create!==true)throw Error('ROOM_MISSING')
+let [r,out]=(party?partyRoom:pathname.startsWith('/w/')?westRoom:room)(old,o)
+if(!old&&o.create===true){r.roomKind=kind;r.createdBy=o.key}
 if(JSON.stringify(r)!==before){await tx.put('r',r);await tx.setAlarm(Date.now()+(party?30:1)*86400000)}
 return out})
 return Response.json(out)
-}catch{return new Response(null,{status:400})}}
+}catch(e){return new Response(null,{status:e?.message==='ROOM_CODE_TAKEN'?409:400})}}
 async alarm(){await this.db.deleteAll()}}
 const faviconSvg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#23272c"/><path d="M5 7h4v18H5z" fill="#ff7326"/><path d="M9 16h9m-3-3.5L18.5 16 15 19.5" stroke="#fff3e0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="21" y="7" width="6" height="6" rx="1.4" fill="#9ba3aa"/><rect x="21" y="15" width="6" height="6" rx="1.4" fill="#e58a4d"/><path d="M21 24h6v1.5h-6z" fill="#ff5a2a" opacity=".75"/></svg>'
 const GAME_META={
@@ -137,7 +141,7 @@ function parseRoute(rawPath){
  if(parts.length===2&&parts[1]==='history'){
   return {page:'history',game:g,canonical:'/'+g+'/history',title:'历史棋谱 · '+gm.name,desc:'查看本机保存的'+gm.name+'历史对局与复盘。'};
  }
- if(parts.length===3&&['room','party'].includes(parts[1])&&/^[a-f0-9]{24}$/.test(parts[2])){
+ if(parts.length===3&&['room','party'].includes(parts[1])&&/^(?:\d{6}|[a-f0-9]{24})$/.test(parts[2])){
   return {page:'room',game:g,roomId:parts[2],canonical:'/'+g+'/'+parts[1]+'/'+parts[2],title:'好友联机 · '+gm.name,desc:'点击加入好友房间，立即开始'+gm.name+'对局。'};
  }
  return null;
@@ -155,8 +159,8 @@ if(path==='/rig19.js')return new Response(rig,{headers:{'Content-Type':'applicat
 if(path==='/press19.mp3')return new Response(Uint8Array.from(atob(audio),s=>s.charCodeAt(0)),{headers:{'Content-Type':'audio/mpeg','Cache-Control':'public,max-age=86400'}})
 if(path==='/feedback'&&req.method==='POST'&&req.headers.get('content-type')==='application/json'&&+req.headers.get('content-length')<=1024)return env.GAME.get(env.GAME.idFromName('draw-feedback')).fetch(req)
 if(path==='/lan.mjs'||path==='/chess-lan.mjs')return new Response(lan(path==='/lan.mjs'?'':'/chess'),{headers:{'Content-Disposition':'attachment; filename='+path.slice(1),'Content-Type':'application/octet-stream'}})
-if(/^\/[rwp]\/[a-f0-9]{24}$/.test(path)&&req.method==='POST'&&req.headers.get('content-type')==='application/json'&&+req.headers.get('content-length')<=2048)return env.GAME.get(env.GAME.idFromName(path)).fetch(req)
-if(/^\/party\/[a-f0-9]{24}$/.test(path)) return Response.redirect(url.origin+'/xiangqi'+path,302)
+if(/^\/[rwp]\/(?:\d{6}|[a-f0-9]{24})$/.test(path)&&req.method==='POST'&&req.headers.get('content-type')==='application/json'&&+req.headers.get('content-length')<=2048)return env.GAME.get(env.GAME.idFromName(/\/\d{6}$/.test(path)?'short-room:'+path.split('/').at(-1):path)).fetch(req)
+if(/^\/party\/(?:\d{6}|[a-f0-9]{24})$/.test(path)) return Response.redirect(url.origin+'/xiangqi'+path,302)
 let route=parseRoute(path)
 if(route){
  let doc=route.game==='chess'?west:html

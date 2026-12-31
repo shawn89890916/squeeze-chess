@@ -474,6 +474,8 @@ body:not(.starting) main #board{width:100%;max-width:100%;max-height:none;flex:n
 @media(max-width:600px){body:not(.starting){width:96%}body:not(.starting) main{justify-content:flex-start;padding-top:clamp(0px,calc(25svh - 140px),54px)}}
 #bar17 #chat17[hidden],#compose17[hidden],#bar17 button[hidden]{display:none}
 
+#joinCodeForm{margin:0 0 15px;padding:0 0 12px;border-bottom:1px solid var(--line);display:grid;gap:6px}#joinCodeForm label{font-size:13px;font-weight:600;color:var(--ink)}#joinCodeForm .codeJoinRow{display:flex;gap:8px}#joinCodeInput{flex:1;min-width:0;font:inherit;font-variant-numeric:tabular-nums;padding:9px 12px;border:1px solid var(--line);border-radius:9px;color:var(--ink);background:var(--raised)}#joinCodeButton{flex:none;padding:9px 16px;border-radius:9px}#joinCodeError:not(:empty){font-size:12px;color:var(--warn)}
+#partyCode17{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:12px}#partyCode17 code{font-family:var(--font-mono,monospace);font-size:23px;font-weight:700;letter-spacing:.13em;font-variant-numeric:tabular-nums}#partyCode17 button{padding:7px 13px;font-size:13px}
 #bar17 #party17[hidden]{display:none}
 #party17{position:relative}
 #party17.unread:after{content:"";position:absolute;top:5px;left:60%;width:9px;height:9px;background:#f17427;border-radius:100%}
@@ -1640,7 +1642,7 @@ if(parts.length===2&&MODE_SLUGS.includes(parts[1]))return {page:'play',modeIdx:M
 if(parts.length===2&&parts[1]==='rules')return {page:'rules',modeIdx:2,rulesTab:2,roomId:''}
 if(parts.length===3&&parts[1]==='rules'){let ri=MODE_SLUGS.indexOf(parts[2]);if(ri>=0&&ri<5)return {page:'rules',modeIdx:2,rulesTab:ri,roomId:''}}
 if(parts.length===2&&parts[1]==='history')return {page:'history',modeIdx:2,rulesTab:1,roomId:''}
-if(parts.length===3&&['room','party'].includes(parts[1])&&/^[a-f0-9]{24}$/.test(parts[2]))return {page:'room',persistent:parts[1]==='party',modeIdx:2,rulesTab:1,roomId:parts[2]}
+if(parts.length===3&&['room','party'].includes(parts[1])&&/^(?:\d{6}|[a-f0-9]{24})$/.test(parts[2]))return {page:'room',persistent:parts[1]==='party',modeIdx:2,rulesTab:1,roomId:parts[2]}
 return {page:'play',modeIdx:2,rulesTab:1,roomId:''}
 }
 function routeTitleFor(r){
@@ -2148,7 +2150,7 @@ function installChat17(){
 }
 function chatUI17(){
  let b=$('chat17'),log=$('messages17')
- let canChat=!!id&&!!me&&(party?!expired:!!ready)
+ let canChat=!!id&&!!me&&!awaitingSeat&&(party?!expired:!!ready)
  b.hidden=!canChat
  if(!canChat&&$('conversation')?.open)closeChat17()
  if(log.dataset.room!==id){
@@ -2179,6 +2181,38 @@ function readChat17(chat,t){
 }
 
 // Persistent rooms: the current match can change without moving either player.
+
+function shortRoomCode(){
+ const a=new Uint32Array(1),limit=Math.floor(0x100000000/1000000)*1000000;
+ do{crypto.getRandomValues(a)}while(a[0]>=limit);
+ return String(a[0]%1000000).padStart(6,'0')
+}
+const creationStorage='pending-room-create-chess';
+let pendingCreate=null;
+function seatName(){return (party?'partyseat-':'wseat-')+id}
+function saveSeat(){try{const n=seatName();sessionStorage.setItem(n,key);localStorage.setItem(n,key)}catch{}}
+function savePending(){try{if(pendingCreate)sessionStorage.setItem(creationStorage,JSON.stringify(pendingCreate))}catch{}}
+function clearPending(){pendingCreate=null;try{sessionStorage.removeItem(creationStorage)}catch{}}
+function recoverPending(){
+ try{const p=JSON.parse(sessionStorage.getItem(creationStorage)||'null');
+  if(p&&p.id===id&&p.party===party&&typeof p.key==='string'&&/^[a-f0-9]{32}$/.test(p.key)&&p.payload?.create===true&&p.payload.key===p.key)return p;
+ }catch{}
+ return null
+}
+function roomJoinPath(input){
+ const raw=String(input||'').trim();
+ if(/^\d{6}$/.test(raw))return '/party/'+raw;
+ try{const u=new URL(raw,location.origin);if(u.origin===location.origin&&/^\/(?:party\/|(?:xiangqi|chess)\/(?:room|party)\/)(?:\d{6}|[a-f0-9]{24})\/?$/.test(u.pathname))return u.pathname.replace(/\/$/,'')}catch{}
+ return null
+}
+function installJoinCode(){
+ if($('joinCodeForm'))return;
+ $('settings').insertAdjacentHTML('afterbegin','<form id="joinCodeForm" data-local><label for="joinCodeInput" id="joinCodeLabel"></label><div class="codeJoinRow"><input id="joinCodeInput" type="text" inputmode="numeric" maxlength="140" autocomplete="off" autocapitalize="off"><button id="joinCodeButton" type="submit"></button></div><div id="joinCodeError" role="status"></div></form>');
+ const refresh=()=>{$('joinCodeLabel').textContent=bi('加入好友房间','Join a friend');$('joinCodeInput').placeholder=bi('输入 6 位邀请码或链接','6-digit code or link');$('joinCodeButton').textContent=bi('加入','Join')};refresh();
+ $('lang')?.addEventListener('click',()=>setTimeout(refresh,0));
+ $('joinCodeForm').onsubmit=e=>{e.preventDefault();const path=roomJoinPath($('joinCodeInput').value);if(!path){$('joinCodeError').textContent=bi('请输入正确的 6 位邀请码或邀请链接','Enter a valid 6-digit code or invite link');return}location.assign(path)}
+}
+
 function partyLink(){return location.origin+'/party/'+id}
 function partyBookKey(){return party&&id?id+'-party-'+partyRev:id}
 function partyName(game){return game==='chess'?bi('国际象棋','Chess'):bi('中国象棋','Xiangqi')}
@@ -2186,7 +2220,7 @@ function partyMode(variant){let i=MODE_SLUGS.indexOf(variant);return i<0?variant
 function partyInstall(){
  if($('party17'))return;
  $('chat17').insertAdjacentHTML('beforebegin','<button id="party17" hidden type="button" aria-label="Room"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 7h16M17 4l3 3-3 3M20 17H4m3-3-3 3 3 3"/><circle cx="5" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>');
- document.body.insertAdjacentHTML('beforeend',`<dialog id="partyRoom" data-local aria-labelledby="partyTitle"><div class="partyHead"><div><b id="partyTitle"></b><p id="partyCurrent"></p></div><button id="partyClose" type="button" aria-label="Close">×</button></div><div id="partyStatus" role="status"></div><div id="partyOffer" hidden><strong id="partyOfferText"></strong><p id="partyOfferHint"></p><div class="partyButtons" id="partyOfferActions"></div></div><form id="partyForm"><label><span id="partyGameLabel"></span><select id="partyGame"></select></label><label><span id="partyVariantLabel"></span><select id="partyVariant"></select></label><div id="partyCustom" hidden><label><span id="partyKindLabel"></span><select id="partyKind"></select></label><div id="partyCombo" hidden><label><span id="partyShrinkLabel"></span><select id="partyShrink"></select></label><label><span id="partyFogMaskLabel"></span><select id="partyFogMask"></select></label><label><span id="partyBombLabel"></span><input type="checkbox" id="partyBomb"></label><label><span id="partyBombNLabel"></span><input id="partyBombN" type="number" min="1" max="30" value="5"></label><label><span id="partyStrictLabel"></span><input type="checkbox" id="partyStrict"></label><label><span id="partyCastleLabel"></span><input type="checkbox" id="partyCastle" checked></label><label><span id="partyEpLabel"></span><input type="checkbox" id="partyEp" checked></label><label><span id="partyQueenLabel"></span><input type="checkbox" id="partyQueen"></label></div><label><span id="partyIntervalLabel"></span><input id="partyInterval" type="number" min="1" max="30" value="5"></label><label><span id="partyDirectionLabel"></span><select id="partyDirection"><option value="1">→</option><option value="-1">←</option><option value="0">↔</option></select></label><label><span id="partyZoneLabel"></span><select id="partyZone"><option value="1">1 × 1</option><option value="3">3 × 3</option><option value="5">5 × 5</option><option value="7">7 × 7</option><option value="lines">+</option></select></label><label id="partyRowsLabel" hidden><span id="partyRowsText"></span><input id="partyRows" type="number" min="0" max="10" value="1"></label><label id="partyColsLabel" hidden><span id="partyColsText"></span><input id="partyCols" type="number" min="0" max="9" value="1"></label><label><span id="partyFreedomLabel"></span><select id="partyFreedom"></select></label><label><span id="partyFlyingLabel"></span><input type="checkbox" id="partyFlying"></label><label><span id="partyFogLabel"></span><input type="checkbox" id="partyFog" checked></label><label><span id="partyStaleLabel"></span><input type="checkbox" id="partyStale"></label></div><div class="partyOptions"><label><span id="partyTimeLabel"></span><select id="partyTime"><option value="0">—</option><option value="180">3′</option><option value="300">5′</option><option value="600">10′</option><option value="900">15′</option><option value="1800">30′</option></select></label><label><span id="partyIncLabel"></span><select id="partyInc"><option value="0">0</option><option value="3">+3</option><option value="5">+5</option><option value="10">+10</option></select></label><label><span id="partyShowLabel"></span><input type="checkbox" id="partyShow"></label></div><button type="submit" id="partyPropose"></button></form><div class="partyButtons"><button id="partyCopy" type="button"></button><button id="partyMessages" type="button"></button></div></dialog>`);
+ document.body.insertAdjacentHTML('beforeend',`<dialog id="partyRoom" data-local aria-labelledby="partyTitle"><div class="partyHead"><div><b id="partyTitle"></b><p id="partyCurrent"></p></div><button id="partyClose" type="button" aria-label="Close">×</button></div><div id="partyCode17"><code id="partyCodeValue"></code><button type="button" id="partyCopyCode"></button></div><div id="partyStatus" role="status"></div><div id="partyOffer" hidden><strong id="partyOfferText"></strong><p id="partyOfferHint"></p><div class="partyButtons" id="partyOfferActions"></div></div><form id="partyForm"><label><span id="partyGameLabel"></span><select id="partyGame"></select></label><label><span id="partyVariantLabel"></span><select id="partyVariant"></select></label><div id="partyCustom" hidden><label><span id="partyKindLabel"></span><select id="partyKind"></select></label><div id="partyCombo" hidden><label><span id="partyShrinkLabel"></span><select id="partyShrink"></select></label><label><span id="partyFogMaskLabel"></span><select id="partyFogMask"></select></label><label><span id="partyBombLabel"></span><input type="checkbox" id="partyBomb"></label><label><span id="partyBombNLabel"></span><input id="partyBombN" type="number" min="1" max="30" value="5"></label><label><span id="partyStrictLabel"></span><input type="checkbox" id="partyStrict"></label><label><span id="partyCastleLabel"></span><input type="checkbox" id="partyCastle" checked></label><label><span id="partyEpLabel"></span><input type="checkbox" id="partyEp" checked></label><label><span id="partyQueenLabel"></span><input type="checkbox" id="partyQueen"></label></div><label><span id="partyIntervalLabel"></span><input id="partyInterval" type="number" min="1" max="30" value="5"></label><label><span id="partyDirectionLabel"></span><select id="partyDirection"><option value="1">→</option><option value="-1">←</option><option value="0">↔</option></select></label><label><span id="partyZoneLabel"></span><select id="partyZone"><option value="1">1 × 1</option><option value="3">3 × 3</option><option value="5">5 × 5</option><option value="7">7 × 7</option><option value="lines">+</option></select></label><label id="partyRowsLabel" hidden><span id="partyRowsText"></span><input id="partyRows" type="number" min="0" max="10" value="1"></label><label id="partyColsLabel" hidden><span id="partyColsText"></span><input id="partyCols" type="number" min="0" max="9" value="1"></label><label><span id="partyFreedomLabel"></span><select id="partyFreedom"></select></label><label><span id="partyFlyingLabel"></span><input type="checkbox" id="partyFlying"></label><label><span id="partyFogLabel"></span><input type="checkbox" id="partyFog" checked></label><label><span id="partyStaleLabel"></span><input type="checkbox" id="partyStale"></label></div><div class="partyOptions"><label><span id="partyTimeLabel"></span><select id="partyTime"><option value="0">—</option><option value="180">3′</option><option value="300">5′</option><option value="600">10′</option><option value="900">15′</option><option value="1800">30′</option></select></label><label><span id="partyIncLabel"></span><select id="partyInc"><option value="0">0</option><option value="3">+3</option><option value="5">+5</option><option value="10">+10</option></select></label><label><span id="partyShowLabel"></span><input type="checkbox" id="partyShow"></label></div><button type="submit" id="partyPropose"></button></form><div class="partyButtons"><button id="partyCopy" type="button"></button><button id="partyMessages" type="button"></button></div></dialog>`);
  $('party17').onclick=()=>openParty17();
  $('partyClose').onclick=()=>$('partyRoom').close();
  $('partyVariant').onchange=()=>{$('partyCustom').hidden=$('partyVariant').value!=='custom'};
@@ -2194,6 +2228,7 @@ function partyInstall(){
  $('partyZone').onchange=()=>{$('partyRowsLabel').hidden=$('partyColsLabel').hidden=$('partyZone').value!=='lines'};
  $('partyTime').onchange=()=>{$('partyInc').disabled=$('partyTime').value==='0'};
  $('partyCopy').onclick=async()=>{let link=partyLink();try{await navigator.clipboard.writeText(link);$('partyStatus').textContent=bi('邀请链接已复制','Invite link copied')}catch{prompt(bi('复制邀请链接','Copy invite link'),link)}};
+ $('partyCopyCode').onclick=async()=>{const code=id;try{await navigator.clipboard.writeText(code);$('partyStatus').textContent=bi('邀请码已复制','Code copied')}catch{prompt(bi('复制邀请码','Copy invite code'),code)}};
  $('partyMessages').onclick=()=>{$('partyRoom').close();$('chat17').click()};
  $('partyForm').onsubmit=async e=>{
   e.preventDefault();
@@ -2207,7 +2242,7 @@ function partyOptionsSet(el,values,labels,selected){el.replaceChildren(...values
 function openParty17(preferGame){
  if(!party||!id||!$('partyRoom'))return;
  const p=partySnapshot,cf=p?.config||{};
- const labels={partyTitle:bi('联机房间','Online room'),partyGameLabel:bi('棋种','Game'),partyVariantLabel:bi('玩法','Variant'),partyKindLabel:bi('自定义玩法','Custom variant'),partyShrinkLabel:bi('缩圈方式','Shrink type'),partyFogMaskLabel:bi('迷雾视野','Fog for'),partyBombLabel:bi('轰炸','Blast'),partyBombNLabel:bi('轰炸步数','Blast interval'),partyStrictLabel:bi('必须解将','Resolve check'),partyCastleLabel:bi('王车易位','Castling'),partyEpLabel:bi('吃过路兵','En passant'),partyQueenLabel:bi('自动升后','Auto queen'),partyIntervalLabel:bi('步数间隔','Move interval'),partyDirectionLabel:bi('方向','Direction'),partyZoneLabel:bi('轰炸范围','Blast area'),partyRowsText:bi('横行数','Rows'),partyColsText:bi('竖列数','Files'),partyFreedomLabel:bi('行棋限制','Movement'),partyFlyingLabel:bi('飞将','Flying generals'),partyFogLabel:bi('被攻击时提示','Fog warnings'),partyStaleLabel:bi('逼和判和','Stalemate draw'),partyTimeLabel:bi('时长','Time'),partyIncLabel:bi('每步加秒','Increment'),partyShowLabel:bi('显示胜率','Show odds'),partyCopy:bi('复制邀请链接','Copy invite'),partyMessages:bi('消息','Messages')};
+ const labels={partyCopyCode:bi('复制邀请码','Copy code'),partyTitle:bi('联机房间','Online room'),partyGameLabel:bi('棋种','Game'),partyVariantLabel:bi('玩法','Variant'),partyKindLabel:bi('自定义玩法','Custom variant'),partyShrinkLabel:bi('缩圈方式','Shrink type'),partyFogMaskLabel:bi('迷雾视野','Fog for'),partyBombLabel:bi('轰炸','Blast'),partyBombNLabel:bi('轰炸步数','Blast interval'),partyStrictLabel:bi('必须解将','Resolve check'),partyCastleLabel:bi('王车易位','Castling'),partyEpLabel:bi('吃过路兵','En passant'),partyQueenLabel:bi('自动升后','Auto queen'),partyIntervalLabel:bi('步数间隔','Move interval'),partyDirectionLabel:bi('方向','Direction'),partyZoneLabel:bi('轰炸范围','Blast area'),partyRowsText:bi('横行数','Rows'),partyColsText:bi('竖列数','Files'),partyFreedomLabel:bi('行棋限制','Movement'),partyFlyingLabel:bi('飞将','Flying generals'),partyFogLabel:bi('被攻击时提示','Fog warnings'),partyStaleLabel:bi('逼和判和','Stalemate draw'),partyTimeLabel:bi('时长','Time'),partyIncLabel:bi('每步加秒','Increment'),partyShowLabel:bi('显示胜率','Show odds'),partyCopy:bi('复制邀请链接','Copy invite'),partyMessages:bi('消息','Messages')};
  Object.entries(labels).forEach(([id,text])=>$(id).textContent=text);
  $('partyClose').ariaLabel=bi('关闭','Close');
  partyOptionsSet($('partyGame'),['xiangqi','chess'],[partyName('xiangqi'),partyName('chess')],preferGame||p?.game||GAME_SLUG);
@@ -2243,12 +2278,13 @@ function partyConfigText(c){
 }
 function partyUI17(){
  const b=$('party17');if(!b)return;
- b.hidden=!party||!id||!me||expired;
+ b.hidden=!party||!id||!me||expired||awaitingSeat||!partySnapshot;
  if(b.hidden)return;
  let p=partySnapshot,offer=p?.proposal,incoming=offer&&offer.by!==p?.seat;
  b.classList.toggle('unread',!!incoming);
  b.title=b.ariaLabel=incoming?bi('对方提议新对局','New game proposed'):bi('切换游戏 / 房间','Switch game / Room');
  if(!$('partyRoom')?.open)return;
+ $('partyCodeValue').textContent=id;
  $('partyCurrent').textContent=p?partyName(p.game)+' · '+partyMode(p.variant)+' · '+(ready?bi('双方已连接','Both seats connected'):bi('等待好友','Waiting for friend')):'';
  $('partyOffer').hidden=!offer;
  const actions=$('partyOfferActions'),signature=offer?[offer.id,offer.by,enUI()?'en':'zh'].join('|'):'';
@@ -2315,6 +2351,9 @@ function mount17(){
  $('menuItems').append($('lang'))
  let more=document.createElement('button');more.id='details17';more.dataset.local='';more.onclick=()=>$('sheet').showModal();$('menuItems').prepend(more)
  for(let key of ['status','reason','appeal','reportState','boardEvent','coach','invite','copy','again'])$('notices').append($(key))
+ $('copy').insertAdjacentHTML('afterend','<button type="button" id="copyCodeQuick" data-local hidden></button>');
+ $('copyCodeQuick').onclick=async()=>{try{await navigator.clipboard.writeText(id);$('copyCodeQuick').textContent=bi('已复制','Copied')}catch{prompt(bi('复制邀请码','Copy invite code'),id)}};
+ 
  let paths=['M9 5 3 11l6 6M4 11h10a6 6 0 0 1 6 6v2','M15 5l6 6-6 6m5-6H10a6 6 0 0 0-6 6v2','M3 3v18h18M6 15l5-6 4 3 6-8','M8 8h12v13H8zM16 5V3H4v13h1','M5 22V4q4-3 8 0t8 0v10q-4 3-8 0t-8 0']
  ;['undo','redo','graph17','duplicate17','flag17'].forEach((key,i)=>{
  let b=$(key)||document.createElement('button');b.id=key;b.innerHTML='<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[i]+'"/></svg>';$('bar17').append(b)
@@ -2363,7 +2402,7 @@ function seats17(){
  paintClocks();renderUndoBanner();for(let [key,txt] of Object.entries({undo:id?bi('请求悔棋','Request takeback'):bi('悔棋','Undo'),redo:bi('重做','Redo'),rematch17:rematchReq?.by===me?bi('已请求重开，等待对方同意','Restart requested, waiting…'):rematchReq?.by===-me?bi('同意重开一局','Accept restart'):s.end?bi('再来一局','Rematch'):bi('请求重开一局','Request restart'),graph17:s.show||s.end?bi('分析棋局','Analyze'):bi('棋谱与详情','Moves and details'),duplicate17:id?bi('复制邀请链接','Copy invite'):bi('复制棋谱','Copy moves'),flag17:s.end||!ready||!me&&mode!==1?bi('新对局','New game'):bi('认输','Resign'),shut17:bi('关闭','Close')}))$(key).title=$(key).ariaLabel=txt
  $('rematch17').hidden=!id
  $('rematch17').disabled=!id||!ready||!me||expired||moving||rematchReq?.by===me
- $('duplicate17').disabled=!id&&!s.k
+ $('duplicate17').disabled=awaitingSeat||!id&&!s.k
  $('flag17').disabled=moving
  for(let key of (id?['undo']:['undo','redo'])){let el=$(key);if(el.hidden)el.disabled=true;el.hidden=false};if(id)$('redo').hidden=true
  B.parentElement.style.setProperty('--boardRatio',B.viewBox.baseVal.width/B.viewBox.baseVal.height);B.parentElement.style.maxWidth='min(100%, max(300px, calc((100svh - 244px) * '+(B.viewBox.baseVal.width/B.viewBox.baseVal.height)+'))) '
@@ -3263,6 +3302,8 @@ $('undo').hidden=!!id&&(!me||!ready||ended)
 $('again').hidden=!ended||(!!id&&(!me||!ready||expired))
 $('again').disabled=!!id&&rematchReq?.by===me
 $('copy').hidden=awaitingSeat||!id||(!party&&ended)||expired
+if($('copyCodeQuick')){$('copyCodeQuick').hidden=$('copy').hidden||!/^\d{6}$/.test(id);$('copyCodeQuick').textContent=bi('复制邀请码 ','Copy code ')+id}
+
 actions();showCheck();$('appeal').hidden=!drawOffer
 if(drawOffer){$('reason').textContent='双方均无法强制获胜';$('coach').hidden=true;$('left').textContent='';$('info').textContent=''}
 auditPanel();evaluateFile();$('invite').hidden=true;$('invite').value=party&&id?partyLink():location.href
@@ -3366,10 +3407,19 @@ let v=++epoch;clearTimeout(timer);busy=data.k!=null||!!data.n||!!data.partyActio
 try{
 let payload={...data,key};
 if(party){payload={...payload,version:partyRev,round:roomRound||1};if(data.n&&!partyRev)payload={create:true,game:GAME_SLUG,variant:MODE_SLUGS[choice.stylePick],options:{...data,kind:MODE_SLUGS[choice.stylePick===5?choice.kinds:choice.stylePick]},seat:data.seat,key}}
+if(pendingCreate){
+ if(!pendingCreate.payload)pendingCreate.payload={...payload,create:true};
+ payload=pendingCreate.payload;savePending()
+}
 let res=await fetch((party?'/p/':'/w/')+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(6000)})
 if(v!==epoch)return
-if(res.status>=500)throw Error();if(!res.ok){awaitingSeat=false;B.style.visibility='';ready=false;clearTimeout(timer);expired=true;panel();$('status').textContent='房间不存在或已过期';return}
+if(res.status===409&&pendingCreate&&payload.create===true){
+ if(++pendingCreate.attempts>=16){clearPending();awaitingSeat=false;ready=false;expired=true;panel();$('status').textContent=bi('暂时无法创建房间，请重试','Could not allocate a room; try again');return}
+ id=shortRoomCode();pendingCreate.id=id;savePending();syncUrl('/'+GAME_SLUG+(party?'/party/':'/room/')+id,true);resetBook();return sync(data)
+}
+if(res.status>=500)throw Error();if(!res.ok){if(pendingCreate)clearPending();awaitingSeat=false;B.style.visibility='';ready=false;clearTimeout(timer);expired=true;panel();$('status').textContent='房间不存在或已过期';return}
 let out=await res.json();if(v!==epoch)return
+if(pendingCreate){saveSeat();clearPending()}
 let newPartyMatch=false
 if(party&&out.party){
  const prev=partyRev;newPartyMatch=prev!==out.party.version;partySnapshot=out.party
@@ -3414,14 +3464,14 @@ renderUndoBanner();if(party){chatUI17();readChat17(out.chat,out.party?.seat??out
 }catch{if(v===epoch){disconnected=true;ready=false;$('status').textContent='正在重连…'}}
 finally{if(v===epoch){busy=false;if(id&&!expired)timer=setTimeout(()=>sync(disconnected?data:{}),document.hidden?7000:s.end?(rematchReq?900:1800):(ready&&me===s.t?3000:820))}}
 }
-function join(){
+function join(fresh=false,recovered=null){
 rematchReq=null;rematchNoteSeen=0;roomRound=0
 if(!book||book.key!==partyBookKey())resetBook()
 expired=false;disconnected=false;
-ready=false;me=localStorage.getItem((party?'partyside-':'wside-')+id)==='black'?-1:1;draw()
-let name=(party?'partyseat-':'wseat-')+id
-key=sessionStorage.getItem(name)||localStorage.getItem(name)||random(16)
-sessionStorage.setItem(name,key);localStorage.setItem(name,key)
+ready=false;me=fresh?1:localStorage.getItem((party?'partyside-':'wside-')+id)==='black'?-1:1;
+if(fresh){key=recovered?.key||random(16);pendingCreate=recovered||{id,key,party,attempts:0,payload:null};savePending()}
+else{pendingCreate=null;let name=seatName();try{key=sessionStorage.getItem(name)||localStorage.getItem(name)||random(16)}catch{key=random(16)}saveSeat()}
+draw()
 }
 let pendingRandomBanner=false
 let difficulty=1,choice={levels:1,players:0,kinds:1,directions:0,stylePick:2,seats:0,visibilityPick:0,shape:0,radius:0,training:0,stales:1,timePick:0,incPick:0,fogCheckPick:1,splitPick:0,comboShrink:2,comboFog:0,comboBomb:1,comboCheck:0,comboStale:1,comboCastle:1,comboEp:1,comboPromo:0}
@@ -3562,10 +3612,10 @@ if(comboMode){
 practice=custom&&!mode&&choice.training===1;paused=false;future=[]
 if(practice){me=0;difficulty=2}
 else if(!mode)me=choice.seats===2?(Math.random()<.5?1:-1):choice.seats?-1:1
-id=mode>=2?random(12):'';party=mode===2&&location.protocol!=='http:';partyRev=0;partySnapshot=null
+id=mode>=2?shortRoomCode():'';party=mode===2&&location.protocol!=='http:';partyRev=0;partySnapshot=null
 syncUrl(id?'/'+GAME_SLUG+(party?'/party/':'/room/')+id:'/'+GAME_SLUG+'/'+MODE_SLUGS[choice.stylePick],false)
 $('settings').close();enter()
-homeDemoCtl?.stop();resetBook();if(id){try{sessionStorage.setItem('intro-'+id,'1')}catch{}clock=null;awaitingSeat=true;join();if(pendingRandomBanner){pendingRandomBanner=false;let msg=bi('随机组合 · ','Random Mix · ')+comboSummary(s);say($('boardEvent'),msg);clearTimeout(jitTimer);jitTimer=setTimeout(()=>{if(!recentEvent&&$('boardEvent')?.textContent===msg)say($('boardEvent'),'')},4500)}sync(comboMode?{...comboPayload,time:clockSpec.time,inc:clockSpec.inc,seat:choice.seats}:{n:s.n,d:s.d,c:s.c,bomb:s.bomb,fog:!!s.fog,fogCheck:custom?choice.fogCheckPick:1,standard:!!s.standard,time:clockSpec.time,inc:clockSpec.inc,seat:choice.seats,zone:s.zone,shuffle:s.shuffle,stale:s.stale,show:s.show})}else {if(s.fog)localSplit=false;pendingCurtainEvent=null;initLocalClock(clockSpec);launch()}
+homeDemoCtl?.stop();resetBook();if(id){try{sessionStorage.setItem('intro-'+id,'1')}catch{}clock=null;awaitingSeat=true;join(true);if(pendingRandomBanner){pendingRandomBanner=false;let msg=bi('随机组合 · ','Random Mix · ')+comboSummary(s);say($('boardEvent'),msg);clearTimeout(jitTimer);jitTimer=setTimeout(()=>{if(!recentEvent&&$('boardEvent')?.textContent===msg)say($('boardEvent'),'')},4500)}sync(comboMode?{...comboPayload,time:clockSpec.time,inc:clockSpec.inc,seat:choice.seats}:{n:s.n,d:s.d,c:s.c,bomb:s.bomb,fog:!!s.fog,fogCheck:custom?choice.fogCheckPick:1,standard:!!s.standard,time:clockSpec.time,inc:clockSpec.inc,seat:choice.seats,zone:s.zone,shuffle:s.shuffle,stale:s.stale,show:s.show})}else {if(s.fog)localSplit=false;pendingCurtainEvent=null;initLocalClock(clockSpec);launch()}
 }
 $('copy').onclick=async()=>{let a=$('invite');try{await navigator.clipboard.writeText(a.value)}catch{a.hidden=false;a.select();if(!document.execCommand('copy'))return;a.hidden=true}
 $('copy').textContent='已复制';setTimeout(()=>$('copy').textContent='复制邀请链接',1500)}
@@ -4154,7 +4204,7 @@ if(r.page==='room'){
 if($('rules')?.open)$('rules').close()
 if($('archive')?.open)$('archive').close()
 if($('settings')?.open)$('settings').close()
-localSplit=false;awaitingSeat=true;party=!!r.persistent;partyRev=0;partySnapshot=null;enter();id=r.roomId;mode=location.protocol==='http:'?3:2;chooseSetting('players',mode);join();sync();updateRouteTitle();return
+localSplit=false;awaitingSeat=true;party=!!r.persistent;partyRev=0;partySnapshot=null;enter();id=r.roomId;mode=location.protocol==='http:'?3:2;chooseSetting('players',mode);const recover=recoverPending();if(recover){join(true,recover);sync(recover.payload.options||recover.payload)}else{join();sync()}updateRouteTitle();return
 }
 if(r.page==='lobby'){
 chooseSetting('stales',choice.stales);chooseSetting('stylePick',2)
@@ -4175,7 +4225,7 @@ updateRouteTitle()
 }finally{routeBooting=false}}
 document.addEventListener('click',e=>{if(party&&id&&e.target.closest('#swapGameLink')){e.preventDefault();openParty17(OTHER_SLUG)}});
 window.addEventListener('popstate',()=>{let r=parseClientRoute(location.pathname);if(r.page==='other'||r.page==='lobby'){location.assign(location.pathname);return}applyClientRoute(r,false)})
-applyClientRoute(parseClientRoute(location.pathname),true)
+installJoinCode();applyClientRoute(parseClientRoute(location.pathname),true)
 
 
 examples()

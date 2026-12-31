@@ -38,7 +38,7 @@ function parseRoute(rawPath){
  if(parts.length===2&&parts[1]==='history'){
   return {page:'history',game:g,canonical:'/'+g+'/history',title:'历史棋谱 · '+gm.name,desc:'查看本机保存的'+gm.name+'历史对局与复盘。'};
  }
- if(parts.length===3&&parts[1]==='room'&&/^[a-f0-9]{24}$/.test(parts[2])){
+ if(parts.length===3&&parts[1]==='room'&&/^(?:\d{6}|[a-f0-9]{24})$/.test(parts[2])){
   return {page:'room',game:g,roomId:parts[2],canonical:'/'+g+'/room/'+parts[2],title:'好友联机 · '+gm.name,desc:'点击加入好友房间，立即开始'+gm.name+'对局。'};
  }
  return null;
@@ -57,12 +57,21 @@ if(pathOnly==='/favicon.svg'||pathOnly==='/favicon.ico'){res.setHeader('Content-
 if(pathOnly==='/rig19.js'){res.setHeader('Content-Type','application/javascript');return res.end(rig)}
 if(pathOnly==='/press19.mp3'){res.setHeader('Content-Type','audio/mpeg');return res.end(Buffer.from(audio,'base64'))}
 if(pathOnly==='/feedback'&&req.method==='POST'&&req.headers['content-type']==='application/json'){let data='';for await(let part of req){data+=part;if(data.length>1024)throw Error()}let row=validateFeedback(JSON.parse(data));fs.appendFileSync('draw-feedback.jsonl',JSON.stringify(row)+'\n');return res.end('{}')}
-if(/^\/[rw]\/[a-f0-9]{24}$/.test(pathOnly)&&req.method==='POST'&&req.headers['content-type']==='application/json'){
+if(/^\/[rw]\/(?:\d{6}|[a-f0-9]{24})$/.test(pathOnly)&&req.method==='POST'&&req.headers['content-type']==='application/json'){
  let data='';for await(let part of req){data+=part;if(data.length>2048)throw Error()}
- let [r,out]=(pathOnly.startsWith('/w/')?westRoom:room)(rooms.get(pathOnly),JSON.parse(data))
- rooms.set(pathOnly,r);res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(out))
+ let o=JSON.parse(data),kind=pathOnly.split('/')[1],short=/\/\d{6}$/.test(pathOnly),roomKey=short?'short-room:'+pathOnly.split('/').at(-1):pathOnly,old=rooms.get(roomKey)
+ if(o.create===true&&old&&(old.createdBy!==o.key||short&&old.roomKind!==kind)||short&&old&&old.roomKind!==kind){res.writeHead(409);return res.end()}
+ if(short&&!old&&o.create!==true){res.writeHead(400);return res.end()}
+ let [r,out]=(kind==='w'?westRoom:room)(old,o)
+ if(!old&&o.create===true){r.roomKind=kind;r.createdBy=o.key}
+ rooms.set(roomKey,r);res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(out))
 }
 if(req.method==='GET'||req.method==='HEAD'){
+ if(/^\/party\/\d{6}$/.test(pathOnly)){
+  const code=pathOnly.split('/').at(-1),r=rooms.get('short-room:'+code);
+  if(!r){res.writeHead(404);return res.end(notFoundHtml)}
+  res.writeHead(302,{Location:'/'+(r.roomKind==='w'?'chess':'xiangqi')+'/room/'+code});return res.end()
+ }
  let route=parseRoute(pathOnly)
  if(route){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(injectMeta(route.game==='chess'?west:html,route))}
  res.writeHead(404,{'Content-Type':'text/html;charset=utf-8'});return res.end(notFoundHtml)

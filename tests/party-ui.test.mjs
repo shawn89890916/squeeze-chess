@@ -11,7 +11,7 @@ for(const name of ['xiangqi','chess']){
   append(el){this.children.push(el)}
  }
  const els=new Map(),$=id=>{if(!els.has(id))els.set(id,new Element());return els.get(id)}
- const c={$,document:{createElement:()=>new Element()},party:true,id:'test',me:1,expired:false,ready:true,disconnected:false,partySending:false,partySnapshot:{game:'chess',variant:'fog',seat:1,proposal:{id:'A',by:-1,game:'chess',variant:'fog',config:{}}},partyName:g=>g,partyMode:m=>m,partyConfigText:()=>'',bi:(a,b)=>b,enUI:()=>true,partySend(){}};
+ const c={$,document:{createElement:()=>new Element()},party:true,awaitingSeat:false,id:'test',me:1,expired:false,ready:true,disconnected:false,partySending:false,partySnapshot:{game:'chess',variant:'fog',seat:1,proposal:{id:'A',by:-1,game:'chess',variant:'fog',config:{}}},partyName:g=>g,partyMode:m=>m,partyConfigText:()=>'',bi:(a,b)=>b,enUI:()=>true,partySend(){}};
  vm.createContext(c);vm.runInContext(html.slice(start,end),c);c.partyUI17();
  const actions=$('partyOfferActions'),[yes,no]=actions.children;assert(yes&&no);assert.equal(actions.replaces,1);
  for(let i=0;i<10;i++){c.partySnapshot={...c.partySnapshot,proposal:{...c.partySnapshot.proposal}};c.partyUI17()}
